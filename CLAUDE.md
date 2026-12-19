@@ -377,6 +377,10 @@ hardcode a vertical offset in a new component.
   negative `inset` driven by `--clay-state-grow-x` / `-y`. A 40px and a 400px
   button squash by the same few pixels and the box itself never changes. The
   label gets its own small proportional `scale`.
+- **A press sinks.** Once pressed, the drop shadows fade and are replaced by
+  a tight ring all around plus a shadow cast *toward* the lamp: the lip of
+  the surface shading the object that sank into it. The top highlights only
+  dim — a pressed object is still lit from above.
 - **Springy easing**: `--clay-ease-function` is
   `cubic-bezier(0.68, -0.55, 0.27, 1.55)` (intentional overshoot = bouncy), with
   `--clay-ease-duration` (333ms).
