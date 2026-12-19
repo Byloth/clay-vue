@@ -11,7 +11,7 @@ const _THRESHOLD = 0.004;
  * Writes three custom properties on the element, eased frame by frame:
  *  `--clay-pointer-x` / `--clay-pointer-y` (-1 … 1 from its center) and
  *  `--clay-pointer-presence` (0 … 1). The lamp of the scene never moves:
- *  what to do with these (a glint, a dent) is up to the component's CSS.
+ *  what to do with these (a glint, for instance) is up to the component's CSS.
  *
  * It's an enhancement only: without it, the element simply ignores the pointer.
  */

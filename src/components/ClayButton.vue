@@ -71,19 +71,9 @@
 
             --_clay-grow: calc(var(--clay-button-growth) * var(--clay-prefers-motion));
 
-            // Where the press lands, -0.7 … 0.7 on each axis:
-            //  0 until pressed, and 0 without a pointer.
-            --_clay-bias: calc(var(--clay-pointer-presence) * var(--clay-state-press) *
-                               var(--clay-prefers-motion) * 0.7);
-            --_clay-bx: calc(var(--clay-pointer-x) * var(--_clay-bias));
-            --_clay-by: calc(var(--clay-pointer-y) * var(--_clay-bias));
-
             // Shorthands for the long shadow lists below.
             --_clay-depth: var(--clay-state-depth);
             --_clay-press: var(--clay-state-press);
-            --_clay-at: calc(50% + var(--clay-pointer-x) * 50%) calc(50% + var(--clay-pointer-y) * 50%);
-            --_clay-dent: calc(var(--clay-pointer-presence) * var(--_clay-press));
-            --_clay-glint: calc(var(--clay-pointer-presence) * (1 - var(--_clay-press)));
 
             background: transparent;
             border: 0.0625em solid transparent;
@@ -129,13 +119,7 @@
                 border-radius: inherit;
                 content: "";
                 corner-shape: inherit;
-
-                // A press sinks the side it lands on and the
-                //  clay bulges out of the opposite one.
-                inset: calc(-1 * var(--clay-state-grow-y) * (1 - var(--_clay-by)))
-                       calc(-1 * var(--clay-state-grow-x) * (1 - var(--_clay-bx)))
-                       calc(-1 * var(--clay-state-grow-y) * (1 + var(--_clay-by)))
-                       calc(-1 * var(--clay-state-grow-x) * (1 + var(--_clay-bx)));
+                inset: calc(-1 * var(--clay-state-grow-y)) calc(-1 * var(--clay-state-grow-x));
 
                 pointer-events: none;
                 position: absolute;
@@ -171,20 +155,11 @@
             }
             &::after
             {
-                // On hover, a glint under the pointer. On press it turns into a
-                //  thumbprint: dark where the clay sinks, lit on the wall facing
-                //  the lamp. All of it sits over the resting hotspot.
-                background: radial-gradient(circle at var(--_clay-at),
-                                            rgb(255 255 255 / calc(0.3 * var(--_clay-glint))),
+                // A glint that follows the pointer, over the resting hotspot.
+                background: radial-gradient(circle at calc(50% + var(--clay-pointer-x) * 50%)
+                                                      calc(50% + var(--clay-pointer-y) * 50%),
+                                            rgb(255 255 255 / calc(0.3 * var(--clay-pointer-presence))),
                                             rgb(255 255 255 / 0) 65%),
-                            radial-gradient(circle at calc(50% + var(--clay-pointer-x) * 50% + var(--_clay-lx) * 0.5em)
-                                                      calc(50% + var(--clay-pointer-y) * 50% + var(--_clay-ly) * 0.5em),
-                                            rgb(255 255 255 / calc(0.45 * var(--_clay-dent))),
-                                            rgb(255 255 255 / 0) 0.9em),
-                            radial-gradient(circle at var(--_clay-at),
-                                            rgb(0 0 0 / calc(0.24 * var(--_clay-dent))),
-                                            rgb(0 0 0 / calc(0.1 * var(--_clay-dent))) 0.6em,
-                                            rgb(0 0 0 / 0) 1.3em),
                             radial-gradient(ellipse 70% 42% at calc(50% - var(--_clay-lx) * 30%)
                                                                calc(50% - var(--_clay-ly) * 38%),
                                             rgb(255 255 255 / calc(0.3 * (1 - var(--_clay-press)))),
@@ -209,7 +184,6 @@
                 display: inline-block;
                 pointer-events: none;
                 scale: var(--clay-state-scale-x) var(--clay-state-scale-y);
-                translate: calc(var(--_clay-bx) * -0.08em) calc(var(--_clay-by) * -0.05em);
             }
 
             // No hover that sticks after a tap on touch screens.

@@ -21,7 +21,7 @@ adding new components or features.
       `--clay-contrast-guard` moves fills out of the band where neither ink
       reaches 4.5:1. `--clay-button-color-text` still overrides it.
 - [ ] **Reduced motion** — done for `ClayButton` (`--clay-prefers-motion`
-      zeroes growth, lift, the press bias and label scale; the spring becomes
+      zeroes growth, lift and label scale; the spring becomes
       `ease-out`). Extend to every component as it is migrated.
 - [ ] **High contrast** — done for `ClayButton` (`--clay-prefers-contrast`
       adds a real outline and pure ink; `forced-colors` renders with system

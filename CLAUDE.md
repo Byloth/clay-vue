@@ -36,7 +36,7 @@ code looks the way it does.
    *plus* that makes things "juicier" — never a requirement for core behavior.
    Reference: `ClayButton.vue` works entirely via CSS; JS only keeps a quick
    tap pressed until the squash has played and tells the button where the
-   pointer is (a glint on hover, a dent on press).
+   pointer is, so a glint can follow it.
    When adding JS, ask: "does this still work and look right if this code never
    runs?" If not, rethink it.
 
@@ -395,10 +395,10 @@ JS lives in `src/composables/` and is always optional:
   from the computed style instead of duplicating the constant — it parses
   `--clay-ease-duration` in `onMounted`.
 - `usePointer` writes `--clay-pointer-x` / `-y` / `-presence` on the element,
-  eased frame by frame. The lamp never moves and **nothing rotates**: on
-  hover `ClayButton` only draws a glint under the pointer; on press the glint
-  turns into a thumbprint and the body sinks on the pressed side while
-  bulging out of the other (asymmetric `inset`, no 3D transform).
+  eased frame by frame. The lamp never moves and **nothing rotates or
+  deforms toward the pointer**: `ClayButton` only draws a glint under it. A
+  3D tilt and a press-point dent were both tried and dropped — neither read
+  as soft clay; the squash is always the same, wherever the press lands.
 
 ### Dark mode
 
@@ -424,8 +424,8 @@ A new component needs **no dark-mode block** as long as it paints through
 
 ### User preferences
 
-`prefers-reduced-motion` zeroes `--clay-prefers-motion` (growth, lift, the
-press bias and label scale are multiplied by it) and replaces the spring with `ease-out`;
+`prefers-reduced-motion` zeroes `--clay-prefers-motion` (growth, lift and
+label scale are multiplied by it) and replaces the spring with `ease-out`;
 `prefers-contrast: more` sets `--clay-prefers-contrast` (real outlines, pure
 ink); `forced-colors` gets a plain system-color rendering per component; hover
 states sit behind `@media (hover: hover)` so they never stick after a tap.
