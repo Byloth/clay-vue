@@ -1,24 +1,95 @@
+@use "sass:map";
+@use "sass:meta";
 @use "sass:string";
 
 /**
  * Colors
  */
 
-$color-light: rgb(248, 248, 248);
-$color-dark: rgb(51, 51, 51);
+$color-light: rgb(248, 248, 248) !default;
+$color-dark: rgb(51, 51, 51) !default;
 
-$color-primary: rgb(87, 185, 255);
+$color-primary: rgb(87, 185, 255) !default;
 
 
 /**
  * Easing
  */
 
-$ease-duration: 333ms;
-$ease-function: cubic-bezier(0.68, -0.55, 0.27, 1.55);
+$ease-duration: 333ms !default;
+$ease-function: cubic-bezier(0.68, -0.55, 0.27, 1.55) !default;
 
 
 /**
  * Font
  */
-$font-family: string.unquote("'Baloo 2', Ubuntu, Roboto, Helvetica, Arial, sans-serif");
+$font-family: string.unquote("'Baloo 2', Ubuntu, Roboto, Helvetica, Arial, sans-serif") !default;
+
+
+/**
+ * Light
+ */
+
+// Where the lamp is: 90deg lights the scene from above, counter-clockwise.
+$light-angle: 90deg !default;
+
+
+/**
+ * Shape
+ */
+
+// A shape is the corner curve plus the radii of the main component families.
+$shapes: (
+    "capsule": (
+        corner: round,
+        button: 1em,
+        field: 1.1em,
+        check: 0.5em,
+        card: 2.25em
+    ),
+    "pill": (
+        corner: round,
+        button: 999px,
+        field: 999px,
+        check: 50%,
+        card: 2.25em
+    ),
+    "soft-pill": (
+        corner: superellipse(1.4),
+        button: 999px,
+        field: 1.4em,
+        check: 0.55em,
+        card: 2.25em
+    ),
+    "pillow": (
+        corner: superellipse(1.5),
+        button: string.unquote("1.75em / 50%"),
+        field: 1.1em,
+        check: 0.5em,
+        card: 2.25em
+    )
+);
+
+// Either the name of a preset above or a map with the same five keys.
+$shape: "soft-pill" !default;
+
+@function shape-value($key)
+{
+    $preset: $shape;
+    @if meta.type-of($shape) != "map"
+    {
+        @if not map.has-key($shapes, $shape)
+        {
+            @error "Unknown shape preset `#{$shape}`. Expected one of: #{map.keys($shapes)}.";
+        }
+
+        $preset: map.get($shapes, $shape);
+    }
+
+    @if not map.has-key($preset, $key)
+    {
+        @error "The shape is missing the `#{$key}` key.";
+    }
+
+    @return map.get($preset, $key);
+}

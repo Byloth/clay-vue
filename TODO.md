@@ -15,25 +15,46 @@ adding new components or features.
 
 ## Accessibility
 
-- [ ] **Adaptive text color** — `contrast-color()` was trialed on `ClayButton`
-      and disabled: the results with the current palette were objectively off.
-      For now the text color is a static token (`--clay-button-color-text`,
-      defaults to `#FFFFFF`) the consumer can override. Open decision:
-      (a) leave the burden to the consuming dev (override via custom property),
-      or (b) implement a custom luminance-based calculation (weighted R/G/B
-      coefficients, or a threshold on the OKLCH `L` channel via relative color
-      syntax). Once settled, generalize to the other components. Keep readable
-      contrast in both themes.
-- [ ] **Reduced motion** — honor `@media (prefers-reduced-motion: reduce)`:
-      disable/soften the springy transitions, transforms and squash-&-stretch
-      across all components.
-- [ ] **High contrast** — support `@media (prefers-contrast: more)` and
-      `forced-colors` (Windows High Contrast): ensure borders/focus remain
-      visible when system colors override the palette.
+- [x] **Adaptive text color** — done with a threshold on the OKLCH `L` channel
+      via relative color syntax (`clay-paint` mixin): the ink flips between
+      white and a dark tint of the fill at `--clay-contrast-threshold`, and
+      `--clay-contrast-guard` moves fills out of the band where neither ink
+      reaches 4.5:1. `--clay-button-color-text` still overrides it.
+- [ ] **Reduced motion** — done for `ClayButton` (`--clay-prefers-motion`
+      zeroes growth, lift, lean and label scale; the spring becomes
+      `ease-out`). Extend to every component as it is migrated.
+- [ ] **High contrast** — done for `ClayButton` (`--clay-prefers-contrast`
+      adds a real outline and pure ink; `forced-colors` renders with system
+      colors). Extend to every component as it is migrated.
 - [ ] Audit focus-visible affordances on every interactive component (the button
       already uses an animated complementary focus shadow — make it the pattern).
 - [ ] Verify ARIA semantics / roles where components wrap non-semantic markup.
 - [ ] Keep the Storybook a11y addon (`@storybook/addon-a11y`) green for each story.
+
+## Clay system migration
+
+The new foundations (one light, theme operators, derived palette, auto ink,
+shape presets, animated inputs) landed with `ClayButton`. Still to do:
+
+- [ ] Migrate `ClayCard` to the new recipe (theme tokens, `clay-light`,
+      `--clay-shape-card`, depth) and drop its dark-mode block.
+- [ ] Migrate `ClayInput` / `ClayTextarea` to sunk wells
+      (`--clay-color-well`, `--clay-shape-field`, focus that lights up at
+      night).
+- [ ] Once nothing reads them, remove the legacy `--clay-color-light` /
+      `--clay-color-dark` tokens and the `clay-shadow-puff` /
+      `clay-shadow-elevation` mixins.
+- [ ] `ClayButton` variants: a neutral tone (a `clay-paint` with `$lamp: 0`)
+      and the semantic ones (`success`, `warning`, `danger`).
+- [ ] New components from the design canvas: checkbox, radio, switch, range,
+      progress, segmented control, badge.
+- [ ] Shape presets at runtime: optionally emit the four presets as
+      attribute-scoped blocks (e.g. `[data-clay-shape="pill"]`), not only
+      through `$shape` at compile time.
+- [ ] Glass surfaces: solid → frosted (CSS) → liquid (Chromium + JS, rim-only
+      refraction), always solid under reduced transparency / more contrast.
+- [ ] Browser check of the pointer enhancements (`usePress`, `useLean`) once
+      browser-based tests are available.
 
 ## Progressive enhancement / SSR
 
@@ -44,19 +65,14 @@ adding new components or features.
 
 ## CSS architecture
 
-- [ ] **Scaling on wide components** — proportional `scale` makes full-width
-      elements (e.g. the `LoginForm` button) grow unnaturally on hover. An
-      aspect-ratio normalization (`clay-scale()` + `--clay-*-ratio-*` tokens)
-      was tried and rolled back. The factors are now exposed as
-      `--clay-<component>-scaling-*` tokens so consumers can tune them per
-      context; a general, automatic solution is still an open problem.
-- [ ] **Composite tokens vs scoped overrides** — composites declared in `:root`
-      (e.g. `--clay-button-spacing`) are substituted at `:root`, so overriding
-      their `-x`/`-y` parts on a wrapper (scoped theming) or on a state never
-      re-evaluates them. `scaling`/`translation` avoid this by being single
-      whole-value tokens; decide whether `spacing` composites should follow
-      suit, reference the parts directly, or be declared on the component
-      element instead.
+- [x] **Scaling on wide components** — solved by growing the body by a fixed
+      amount instead of scaling the box: it lives on `::before` / `::after`
+      and states drive a negative `inset` (`--clay-state-grow-x` / `-y`), so
+      any width squashes by the same `--clay-button-growth`.
+- [x] **Composite tokens vs scoped overrides** — settled: plain values stay in
+      `:root`; tokens that alias another token are fallbacks at the point of
+      use; derived values are computed on the component element by the
+      mixins (see *CSS custom properties* in `CLAUDE.md`).
 - [ ] **Composite components** (e.g. a Bootstrap-like *input group* composing
       inputs and buttons): restyle the inner components primarily via their
       `--clay-*` tokens set on the wrapper (custom properties inherit — no

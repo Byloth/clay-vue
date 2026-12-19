@@ -1,0 +1,23 @@
+// The animated inputs of the system.
+//
+// States never rewrite a `box-shadow`: they move these few numbers and every
+//  shadow, fill and ink is recomputed from them, so a springy easing can
+//  overshoot a length without ever distorting a shadow.
+//
+// `@property` rules are global and cannot live inside a cascade layer.
+
+@property --clay-light-angle { syntax: "<angle>"; inherits: true; initial-value: 90deg; }
+
+@property --clay-state-grow-x { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --clay-state-grow-y { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --clay-state-lift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --clay-state-ring { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --clay-state-depth { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --clay-state-glow { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --clay-state-press { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --clay-state-scale-x { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --clay-state-scale-y { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+@property --clay-pointer-x { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --clay-pointer-y { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --clay-pointer-presence { syntax: "<number>"; inherits: true; initial-value: 0; }

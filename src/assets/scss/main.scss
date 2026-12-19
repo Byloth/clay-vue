@@ -1,5 +1,67 @@
 @use "./layers";
+@use "./properties";
 @use "./variables";
+
+// The palette is the primary, turned around the wheel; neutrals borrow its
+//  hue. They are relative colors, so they must be re-declared wherever the
+//  theme is (re)defined to pick up the values of that scope.
+@mixin _palette
+{
+    --clay-color-coral: oklch(from var(--clay-color-primary) calc(l - 0.02) calc(c + 0.03) 40);
+    --clay-color-sun: oklch(from var(--clay-color-primary) calc(l + 0.11) calc(c + 0.03) 92);
+    --clay-color-mint: oklch(from var(--clay-color-primary) calc(l + 0.05) calc(c + 0.01) 162);
+    --clay-color-lilac: oklch(from var(--clay-color-primary) calc(l - 0.03) calc(c + 0.01) 300);
+    --clay-color-rose: oklch(from var(--clay-color-primary) calc(l - 0.02) calc(c + 0.03) 2);
+
+    --clay-color-success: oklch(from var(--clay-color-primary) calc(l - 0.02) calc(c + 0.04) 152);
+    --clay-color-warning: oklch(from var(--clay-color-primary) calc(l + 0.07) calc(c + 0.03) 75);
+    --clay-color-danger: oklch(from var(--clay-color-primary) calc(l - 0.08) calc(c + 0.07) 25);
+    --clay-color-info: var(--clay-color-primary);
+}
+
+// Themes are operators: components never branch on light / dark, they read
+//  how much a resting object is dimmed, how much it brightens when touched
+//  and whether it reflects light (day) or emits it (night).
+@mixin _theme-light
+{
+    --clay-color-ground: oklch(from var(--clay-color-primary) 0.955 0.016 h);
+    --clay-color-surface: oklch(from var(--clay-color-primary) 0.993 0.004 h);
+    --clay-color-well: oklch(from var(--clay-color-primary) 0.915 0.022 h);
+    --clay-color-text: oklch(from var(--clay-color-primary) 0.27 0.04 h);
+    --clay-color-muted: oklch(from var(--clay-color-primary) 0.46 0.035 h);
+    --clay-color-shadow: oklch(from var(--clay-color-primary) 0.42 0.07 h);
+    --clay-color-background: var(--clay-color-ground);
+
+    --clay-theme-dim: 0;
+    --clay-theme-lit: 0;
+    --clay-theme-emit: 0;
+    --clay-theme-wake: 0;
+    --clay-theme-sheen: 1;
+    --clay-theme-rim: 0;
+    --clay-theme-ring: 0.58;
+
+    color-scheme: light;
+}
+@mixin _theme-dark
+{
+    --clay-color-ground: oklch(from var(--clay-color-primary) 0.225 0.022 h);
+    --clay-color-surface: oklch(from var(--clay-color-primary) 0.295 0.028 h);
+    --clay-color-well: oklch(from var(--clay-color-primary) 0.175 0.02 h);
+    --clay-color-text: oklch(from var(--clay-color-primary) 0.955 0.012 h);
+    --clay-color-muted: oklch(from var(--clay-color-primary) 0.76 0.03 h);
+    --clay-color-shadow: #000000;
+    --clay-color-background: var(--clay-color-ground);
+
+    --clay-theme-dim: 0.3;
+    --clay-theme-lit: 0.3;
+    --clay-theme-emit: 1;
+    --clay-theme-wake: 0.05;
+    --clay-theme-sheen: 0.07;
+    --clay-theme-rim: 0.13;
+    --clay-theme-ring: 0.8;
+
+    color-scheme: dark;
+}
 
 @layer clay.theme
 {
@@ -13,18 +75,61 @@
         --clay-ease-duration: #{variables.$ease-duration};
         --clay-ease-function: #{variables.$ease-function};
 
-        --clay-color-text: #000000;
+        --clay-light-angle: #{variables.$light-angle};
 
-        @media (prefers-color-scheme: light)
+        --clay-shape-corner: #{variables.shape-value(corner)};
+        --clay-shape-button: #{variables.shape-value(button)};
+        --clay-shape-field: #{variables.shape-value(field)};
+        --clay-shape-check: #{variables.shape-value(check)};
+        --clay-shape-card: #{variables.shape-value(card)};
+
+        // A fill flips its ink at this OKLCH lightness; the guard keeps fills
+        //  out of the band around it where neither ink reaches 4.5:1.
+        --clay-contrast-threshold: 0.6;
+        --clay-contrast-guard: 0.04;
+
+        // 1 unless the user asked for less motion / more contrast.
+        --clay-prefers-motion: 1;
+        --clay-prefers-contrast: 0;
+
+        @include _palette;
+        @include _theme-light;
+    }
+
+    @media (prefers-color-scheme: dark)
+    {
+        :root
         {
-            --clay-color-background: var(--clay-color-light);
-            --clay-color-text: #000000;
+            @include _theme-dark;
         }
-        @media (prefers-color-scheme: dark)
+    }
+    @media (prefers-reduced-motion: reduce)
+    {
+        :root
         {
-            --clay-color-background: var(--clay-color-dark);
-            --clay-color-text: #FFFFFF;
+            --clay-prefers-motion: 0;
+            --clay-ease-function: ease-out;
         }
+    }
+    @media (prefers-contrast: more)
+    {
+        :root
+        {
+            --clay-prefers-contrast: 1;
+            --clay-color-muted: var(--clay-color-text);
+        }
+    }
+
+    // Forcing a scheme, whatever the system says.
+    body[light]
+    {
+        @include _palette;
+        @include _theme-light;
+    }
+    body[dark]
+    {
+        @include _palette;
+        @include _theme-dark;
     }
 }
 
@@ -34,20 +139,10 @@
     {
         background-color: var(--clay-color-background);
         color: var(--clay-color-text);
-        color-scheme: normal;
         height: 100%;
         font-family: #{variables.$font-family};
         text-align: center;
-        transition: background-color var(--clay-ease-duration) var(--clay-ease-function),
-                    color var(--clay-ease-duration) var(--clay-ease-function);
-
-        &[light]
-        {
-            color-scheme: light;
-        }
-        &[dark]
-        {
-            color-scheme: dark;
-        }
+        transition: background-color var(--clay-ease-duration) ease-out,
+                    color var(--clay-ease-duration) ease-out;
     }
 }

@@ -18,6 +18,10 @@ const preview: Preview = {
 
         html.style.colorScheme = theme;
 
+        // The design tokens follow these attributes (see `main.scss`).
+        window.document.body.toggleAttribute("light", theme === "light");
+        window.document.body.toggleAttribute("dark", theme === "dark");
+
         const wrapper = window.parent.document.querySelector<HTMLDivElement>("#storybook-preview-wrapper");
         if (!(wrapper)) { return Story(); }
 

@@ -34,8 +34,9 @@ code looks the way it does.
    SSR / pre-rendered output: layout, CSS rules and animations must all keep
    working server-side without a hydrated runtime. JavaScript is only ever a
    *plus* that makes things "juicier" — never a requirement for core behavior.
-   Reference: `ClayButton.vue` works entirely via CSS; JS only refines the press
-   animation when the user clicks-and-releases before the transition finishes.
+   Reference: `ClayButton.vue` works entirely via CSS; JS only keeps a quick
+   tap pressed until the squash has played and makes the button lean toward
+   the pointer.
    When adding JS, ask: "does this still work and look right if this code never
    runs?" If not, rethink it.
 
@@ -136,12 +137,16 @@ src/
     inputs/
       ClayInput.vue    (+ .stories.ts)
       ClayTextarea.vue (+ .stories.ts)
+  composables/
+    press.ts                  # usePress — minimum press duration (enhancement)
+    lean.ts                   # useLean — pointer position as CSS properties
   templates/                  # compositions/recipes (e.g. LoginForm) — demos
   assets/scss/
     _functions.scss           # clay-outline() helper function
     _layers.scss              # canonical @layer order — @use'd first everywhere
-    _variables.scss           # SCSS source tokens (colors, easing, font)
-    _mixins.scss              # clay-shadow-puff / clay-shadow-elevation
+    _properties.scss          # @property rules: the animatable inputs (unlayered)
+    _variables.scss           # SCSS source tokens (colors, easing, font, light, shape presets)
+    _mixins.scss              # clay-light / clay-rest / clay-paint (+ legacy shadows)
     _index.scss               # @forward variables as clay-* + main
     main.scss                 # :root CSS custom properties + body base styles
     vendors/                  # Font Awesome + Google Fonts — dev/Storybook-only
@@ -215,8 +220,9 @@ Tests will eventually fill in the test-runner placeholders.
 3. Style it inline in the SFC's `<style lang="scss">` following the conventions
    below. Start with `@use "@/assets/scss/layers";`, put tokens in
    `@layer clay.theme` and rules in `@layer clay.components` (see *CSS cascade
-   layers*). Use `@use "@/assets/scss/mixins";` for the clay shadows, keep
-   `margin: 0`, and provide the dark-mode token block.
+   layers*). Use `@use "@/assets/scss/mixins";` and paint through
+   `clay-light` / `clay-rest` / `clay-paint`, keep `margin: 0`; no dark-mode
+   block is needed when everything goes through the theme tokens.
 4. Verify it works with **JS disabled** and honors a11y preferences
    (focus-visible, `prefers-reduced-motion`, `prefers-contrast`/`forced-colors`).
 5. Export from `src/index.ts` **only once it's considered stable** (see above).
@@ -289,91 +295,138 @@ the CSS into a layer (`@import url("clay-vue.css") layer(clay);`).
 - **Naming grammar** (binding):
   `--clay-[component?]-[category]-[role?]-[variant?]`, **category first** —
   e.g. `--clay-color-primary`, `--clay-button-color-background`,
-  `--clay-button-spacing-x`, `--clay-button-color-background-glow`. Two tiers:
-  global semantic tokens (`--clay-color-*`, `--clay-ease-*`) and component
+  `--clay-button-spacing-x`, `--clay-theme-dim`. Two tiers: global tokens
+  (`--clay-color-*`, `--clay-ease-*`, `--clay-light-*`, `--clay-shape-*`,
+  `--clay-theme-*`, `--clay-contrast-*`, `--clay-prefers-*`) and component
   tokens (`--clay-<component>-*`). Everything the library emits is namespaced
   `--clay-*`; keep each segment to a single word where possible.
+- **Private derived tokens** are prefixed `--_clay-*` (e.g. `--_clay-fill`,
+  `--_clay-ink`, `--_clay-lx`): computed by the mixins on the component
+  element, never part of the public API and never to be set by consumers.
 - There are **no black/white primitives**: use literal hex values instead, and
   write hex colors **uppercase** (`#000000`, `#FFFFFF`) — project standard.
-- Each component declares its own tokens in a `:root { ... }` block (inside
-  `@layer clay.theme`) at the top of its `<style>` (e.g.
-  `--clay-button-color-background`, `--clay-card-roundness`).
-- Global tokens live in `main.scss` `:root`: `--clay-color-light`,
-  `--clay-color-dark`, `--clay-color-primary`, `--clay-color-text`,
-  `--clay-color-background`, `--clay-ease-duration`, `--clay-ease-function`.
+- **Where a token is declared** depends on what it holds:
+  - *plain values* (`--clay-button-spacing-x`, `--clay-button-growth`) go in a
+    `:root { ... }` block inside `@layer clay.theme`, at the top of the
+    component's `<style>`;
+  - tokens that *alias another token* (`--clay-button-color-background`,
+    `--clay-button-roundness`, …) are **not declared at all**: they are
+    fallbacks at the point of use
+    (`var(--clay-button-color-background, var(--clay-color-primary))`). A
+    composite declared in `:root` is substituted there, so overriding the
+    aliased token on a wrapper would never reach the component;
+  - *derived values* (fill, ink, shadow color, light vector) are computed on
+    the component element by the `clay-paint` / `clay-light` mixins, for the
+    same reason.
+- Global tokens live in `main.scss` (`@layer clay.theme`); the registered,
+  animatable ones (`--clay-state-*`, `--clay-pointer-*`, `--clay-light-angle`)
+  are `@property` rules in `_properties.scss`, emitted unlayered because
+  `@property` cannot live inside a layer.
 - SCSS source tokens live in `_variables.scss` (same category-first order:
-  `$color-primary`, `$ease-duration`) and are forwarded with a `clay-*` prefix
-  via `_index.scss` (so consumers see `$clay-color-primary`, etc.).
+  `$color-primary`, `$ease-duration`, `$light-angle`, `$shape`), all
+  `!default`, and are forwarded with a `clay-*` prefix via `_index.scss` — so
+  consumers configure them with
+  `@use "pkg:@byloth/clay-vue/scss" with ($clay-shape: "pill")`.
 
-### Deriving colors
+### Shape presets
 
-Derive shades/tints from a base token with **relative color syntax** rather than
-hardcoding, e.g.:
+A shape is the corner curve plus the radii of the main component families
+(`corner`, `button`, `field`, `check`, `card`). `$shapes` in `_variables.scss`
+ships four presets — `capsule`, `pill`, `soft-pill` (**default**) and `pillow`
+— and `$shape` takes either a preset name or a custom map with the same five
+keys. The chosen values are emitted as `--clay-shape-*` tokens, so a consumer
+of the precompiled CSS can still override them at runtime. `corner-shape` is
+progressive: where unsupported, the same radii draw plain round corners.
 
-```scss
---clay-button-color-shadow: oklch(from var(--clay-button-color-background) calc(l - 0.25) c h);
---clay-button-color-outline: oklch(from var(--clay-button-color-background) l c calc(h + 180)); /* complementary */
-background-image: linear-gradient(rgba(from #FFFFFF r g b / 0.25), rgba(from #000000 r g b / 0.125));
-```
+### One light
 
-`ClayButton`'s text color is the `--clay-button-color-text` token (defaults to
-`#FFFFFF`), so consumers can configure it. An automatic contrast-based
-color (`contrast-color()`) was trialed and **disabled for now** — the results
-with the current palette were not satisfying; adaptive text color remains an
-open decision (see `TODO.md`).
+Every shadow, highlight and gradient is a function of `--clay-light-angle`
+(`90deg` = lit from above, counter-clockwise). The `clay-light` mixin turns it
+into the unit vector `--_clay-lx` / `--_clay-ly` pointing *away* from
+the lamp; offsets are written as `calc(var(--_clay-lx) * …)`. Never
+hardcode a vertical offset in a new component.
+
+### Colors, ink and contrast
+
+- The palette is the primary, turned: accents (`coral`, `sun`, `mint`,
+  `lilac`, `rose`), meanings (`success`, `warning`, `danger`, `info`) and the
+  neutrals (`ground`, `surface`, `well`, `text`, `muted`, `shadow`) are all
+  **relative colors** of `--clay-color-primary`. They must be re-declared in
+  every scope that (re)defines the theme (see the `_palette` / `_theme-*`
+  mixins in `main.scss`).
+- `clay-paint($tone, $lamp)` derives everything painted with a tone: resting
+  fill, awake fill, ink, shadow color, focus ring.
+- **Ink picks itself**: it flips between white and a dark tint of the fill at
+  `--clay-contrast-threshold` (OKLCH lightness), and `--clay-contrast-guard`
+  nudges fills out of the band around it where neither ink reaches 4.5:1.
+  Components still accept an explicit `--clay-<component>-color-text`.
 
 ### The clay "look" recipe
 
-- **Layered box-shadows**: an outer elevation drop shadow + inner inset shadows
-  for the puffy, pressed-clay depth. Use the mixins:
-  - `clay-shadow-puff($color, $intensity)` — the soft inner depth.
-  - `clay-shadow-elevation($color, $intensity, $outline)` — the lift off the
-    surface; the optional `$outline` prepends an outline ring to the shadow list.
-  - `clay-outline($color, $opacity, $width)` (in `_functions.scss`) — builds the
-    `box-shadow`-based outline ring value to pass as `$outline` above.
-- A **`::before` pseudo-element** absolutely positioned to fill the block, at
-  `z-index: -1`, carrying inset shadows with `mix-blend-mode` (overlay /
-  luminosity / multiply) for the material sheen.
-- A **gradient overlay** (`linear-gradient(white→black)` + `background-blend-mode:
-  overlay`) for the top-lit highlight.
-- **Springy easing** everywhere: `--clay-ease-function` is
+- **Five layers**: fill → top-light gradient (`background-blend-mode:
+  overlay`, along the light) → puff (inset highlight and shade,
+  `mix-blend-mode: luminosity`) → rim light and glint → contact, lift and
+  ambient shadows, tinted by the fill.
+- **Animate the inputs, never the outputs.** States don't rewrite
+  `box-shadow`: they move the registered `--clay-state-*` numbers (growth,
+  lift, depth, glow, press, label scale, ring) and everything else is
+  recomputed from them. Transitions list those properties, so the springy
+  easing can overshoot a length without ever distorting a shadow.
+- **Squash & stretch by a fixed amount.** The body of an interactive object
+  lives on `::before` (and the sheen on `::after`); states grow them with a
+  negative `inset` driven by `--clay-state-grow-x` / `-y`. A 40px and a 400px
+  button squash by the same few pixels and the box itself never changes. The
+  label gets its own small proportional `scale`.
+- **Springy easing**: `--clay-ease-function` is
   `cubic-bezier(0.68, -0.55, 0.27, 1.55)` (intentional overshoot = bouncy), with
   `--clay-ease-duration` (333ms).
-- **Squash & stretch** on interaction via the standalone `scale` / `translate`
-  properties (not the composite `transform`; transitions list them
-  individually). The values are never hardcoded in the rules: they're the
-  whole-value `--clay-<component>-scaling` and `--clay-<component>-translation`
-  tokens (`scaling` holds anything `scale` accepts: `1.1`, `1.2 0.9`, …), and
-  states retune them by *redefining the same tokens* — the same idiom the
-  dark-mode glow uses. Whole-value tokens are safe to redefine per-state;
-  never build them by composing *other* tokens in `:root` (a composite is
-  substituted at `:root`, so element-level redefinitions of its parts would
-  never re-evaluate it).
 - **Everything sized in `em`** so components scale with `font-size`; size variants
   (`--small` / `--large`) just change `font-size`.
+- `ClayCard`, `ClayInput` and `ClayTextarea` **still use the previous recipe**
+  (`clay-shadow-puff` / `clay-shadow-elevation`, legacy `--clay-color-light` /
+  `--clay-color-dark`); they are migrated one at a time — see `TODO.md`.
 
-### JS ↔ CSS timing
+### JS enhancements
 
-When JS animation timing must match CSS, read it back from the computed style
-instead of duplicating the constant — see `ClayButton.vue`, which parses
-`--clay-ease-duration` in `onMounted` to size its press timer.
+JS lives in `src/composables/` and is always optional:
+
+- `usePress` keeps an element pressed for at least one ease duration (mouse,
+  touch, pen, `Space`, `Enter`). When JS timing must match CSS, read it back
+  from the computed style instead of duplicating the constant — it parses
+  `--clay-ease-duration` in `onMounted`.
+- `useLean` writes `--clay-pointer-x` / `-y` / `-presence` on the element,
+  eased frame by frame. The lamp never moves: the component's CSS decides
+  what to do with them (a tilt, a glint).
 
 ### Dark mode
 
-1. `@media (prefers-color-scheme: dark)` blocks redefine tokens for system pref.
-2. `body[light]` / `body[dark]` attribute selectors in `main.scss` set
-   `color-scheme`, giving consumers a CSS hook to force a scheme. There is
-   currently **no JS driver** for these — the old `useTheme()` composable
-   (`src/utils.ts`) was removed with the Storybook 10 upgrade. Whether to ship
-   a replacement (e.g. `useColorMode` from `@vueuse/core`) is an open decision,
-   tracked in `TODO.md`.
+Themes are **operators**, not palettes: components never branch on light /
+dark. The theme only says how much a resting colored object is dimmed
+(`--clay-theme-dim`), how much it brightens when touched (`--clay-theme-lit`)
+and whether it reflects light (day) or emits it (night, `--clay-theme-emit`).
+At night an object is off at rest and its own color switches on when touched;
+the halo is only the spill of that light.
 
-In development, theme switching is handled by Storybook's Theme toolbar, which
-sets `colorScheme` directly on `html` and the preview wrapper
-(`.storybook/preview.ts`).
+1. `@media (prefers-color-scheme: dark)` redefines the theme tokens on `:root`.
+2. `body[light]` / `body[dark]` force a scheme whatever the system says. There
+   is currently **no JS driver** for these — whether to ship one (e.g.
+   `useColorMode` from `@vueuse/core`) is an open decision, tracked in
+   `TODO.md`.
 
-Every new component should provide a `@media (prefers-color-scheme: dark)` block
-overriding its `:root` tokens, mirroring the existing components.
+In development, Storybook's Theme toolbar sets those attributes on `body`
+(and `colorScheme` on `html` and the preview wrapper) in
+`.storybook/preview.ts`.
+
+A new component needs **no dark-mode block** as long as it paints through
+`clay-paint` and the theme tokens.
+
+### User preferences
+
+`prefers-reduced-motion` zeroes `--clay-prefers-motion` (growth, lift, lean
+and label scale are multiplied by it) and replaces the spring with `ease-out`;
+`prefers-contrast: more` sets `--clay-prefers-contrast` (real outlines, pure
+ink); `forced-colors` gets a plain system-color rendering per component; hover
+states sit behind `@media (hover: hover)` so they never stick after a tap.
 
 ## Storybook conventions
 

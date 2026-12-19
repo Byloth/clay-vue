@@ -16,3 +16,55 @@
                 inset 0 #{0.5em * $intensity} #{1em * $intensity} 0 rgba(from #FFFFFF r g b / 0.25),
                 inset 0 #{-0.5em * $intensity} #{1em * $intensity} 0 rgba(from $color r g b / 0.25);
 }
+
+// The unit vector pointing AWAY from the lamp, in screen space: every shadow
+//  and highlight of a component is an offset along (or against) it.
+@mixin clay-light
+{
+    --_clay-lx: calc(-1 * cos(var(--clay-light-angle)));
+    --_clay-ly: sin(var(--clay-light-angle));
+}
+
+// The animated inputs inherit (pseudo-elements need them), so every component
+//  starts from its own resting values instead of whatever an ancestor is doing.
+@mixin clay-rest
+{
+    --clay-state-grow-x: 0px;
+    --clay-state-grow-y: 0px;
+    --clay-state-lift: 0px;
+    --clay-state-ring: 0px;
+    --clay-state-depth: 1;
+    --clay-state-glow: 0;
+    --clay-state-press: 0;
+    --clay-state-scale-x: 1;
+    --clay-state-scale-y: 1;
+}
+
+// From a tone to everything painted with it: the resting fill, the awake fill,
+//  the ink that reads on it, the shadow it casts and its focus ring.
+//
+// `$lamp`: 1 for a colored object (it dims at night and lights up when
+//  touched), 0 for a neutral one (it never emits).
+//
+// These are derived on the element on purpose: declared in `:root` they would
+//  be substituted there, and overriding a token on a wrapper (or a state)
+//  would never re-evaluate them.
+@mixin clay-paint($tone, $lamp: 1)
+{
+    --_clay-tone: #{$tone};
+    --_clay-lamp: #{$lamp};
+
+    --_clay-off-raw: oklch(from var(--_clay-tone) calc(l - var(--clay-theme-dim) * var(--_clay-lamp)) calc(c * (1 - 0.2 * var(--clay-theme-emit) * var(--_clay-lamp))) h);
+    --_clay-on-raw: oklch(from var(--_clay-tone) calc(l - (var(--clay-theme-dim) - var(--clay-theme-lit)) * var(--_clay-lamp) + var(--clay-theme-wake) * (1 - var(--_clay-lamp))) c h);
+
+    // The guard nudges a fill out of the band where neither ink reaches 4.5:1.
+    --_clay-off: oklch(from var(--_clay-off-raw) calc(var(--clay-contrast-threshold) + sign(l - var(--clay-contrast-threshold) + 0.00001) * max(abs(l - var(--clay-contrast-threshold)), var(--clay-contrast-guard))) c h);
+    --_clay-on: oklch(from var(--_clay-on-raw) calc(var(--clay-contrast-threshold) + sign(l - var(--clay-contrast-threshold) + 0.00001) * max(abs(l - var(--clay-contrast-threshold)), var(--clay-contrast-guard))) c h);
+
+    --_clay-fill: color-mix(in oklch, var(--_clay-off), var(--_clay-on) calc(var(--clay-state-glow) * 100%));
+    --_clay-ink: oklch(from var(--_clay-fill) clamp(calc(0.26 - 0.12 * var(--clay-prefers-contrast)), (var(--clay-contrast-threshold) - l) * 1000, 1) calc(clamp(0, (l - var(--clay-contrast-threshold)) * 1000, 1) * c * 0.6 * (1 - var(--clay-prefers-contrast))) h);
+    --_clay-shade: oklch(from var(--_clay-fill) calc(l - 0.32) calc(c + 0.02) h);
+    --_clay-shadow: color-mix(in oklch, var(--_clay-shade), #000000 calc(var(--clay-theme-emit) * 100%));
+    --_clay-halo: calc(var(--clay-state-glow) * var(--clay-theme-emit) * var(--_clay-lamp));
+    --_clay-ring: oklch(from var(--_clay-tone) var(--clay-theme-ring) 0.19 calc(h + 180));
+}

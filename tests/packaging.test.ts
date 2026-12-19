@@ -45,9 +45,29 @@ describe("stylesheet", () =>
     {
         const css = _read("clay-vue.css");
 
-        for (const token of ["--clay-color-primary", "--clay-color-light", "--clay-color-dark", "--clay-ease-duration"])
+        const tokens = [
+            "--clay-color-primary",
+            "--clay-color-light",
+            "--clay-color-dark",
+            "--clay-ease-duration",
+            "--clay-light-angle",
+            "--clay-shape-corner",
+            "--clay-theme-emit"
+        ];
+
+        for (const token of tokens)
         {
             expect(css).toContain(token);
+        }
+    });
+
+    it("registers the animatable properties", () =>
+    {
+        const css = _read("clay-vue.css");
+
+        for (const property of ["--clay-light-angle", "--clay-state-glow", "--clay-pointer-presence"])
+        {
+            expect(css).toContain(`@property ${property}`);
         }
     });
 

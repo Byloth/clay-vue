@@ -79,4 +79,28 @@ export const Primary: StoryObj<StoryArgs> = {
     })
 };
 
+export const Tones: StoryObj<StoryArgs> = {
+    render: (args: StoryArgs) => ({
+        components: { ClayButton },
+        setup: () =>
+        {
+            const tones = ["primary", "coral", "sun", "mint", "lilac", "rose", "success", "warning", "danger"];
+
+            return { args, tones };
+        },
+        template: `
+            <div style="display: flex; flex-wrap: wrap; gap: 1em; justify-content: center;">
+                <ClayButton v-for="tone in tones"
+                            :key="tone"
+                            :small="args.size === 'small'"
+                            :large="args.size === 'large'"
+                            :style="{ '--clay-button-color-background': 'var(--clay-color-' + tone + ')' }"
+                            @click="args.onClick">
+                    {{ tone }}
+                </ClayButton>
+            </div>
+        `
+    })
+};
+
 export default meta;
