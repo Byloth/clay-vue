@@ -21,7 +21,7 @@ adding new components or features.
       `--clay-contrast-guard` moves fills out of the band where neither ink
       reaches 4.5:1. `--clay-button-color-text` still overrides it.
 - [ ] **Reduced motion** — done for `ClayButton` (`--clay-prefers-motion`
-      zeroes growth, lift, lean and label scale; the spring becomes
+      zeroes growth, lift, the press bias and label scale; the spring becomes
       `ease-out`). Extend to every component as it is migrated.
 - [ ] **High contrast** — done for `ClayButton` (`--clay-prefers-contrast`
       adds a real outline and pure ink; `forced-colors` renders with system
@@ -53,7 +53,7 @@ shape presets, animated inputs) landed with `ClayButton`. Still to do:
       through `$shape` at compile time.
 - [ ] Glass surfaces: solid → frosted (CSS) → liquid (Chromium + JS, rim-only
       refraction), always solid under reduced transparency / more contrast.
-- [ ] Browser check of the pointer enhancements (`usePress`, `useLean`) once
+- [ ] Browser check of the pointer enhancements (`usePress`, `usePointer`) once
       browser-based tests are available.
 
 ## Progressive enhancement / SSR

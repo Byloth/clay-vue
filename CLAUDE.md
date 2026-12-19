@@ -35,8 +35,8 @@ code looks the way it does.
    working server-side without a hydrated runtime. JavaScript is only ever a
    *plus* that makes things "juicier" — never a requirement for core behavior.
    Reference: `ClayButton.vue` works entirely via CSS; JS only keeps a quick
-   tap pressed until the squash has played and makes the button lean toward
-   the pointer.
+   tap pressed until the squash has played and tells the button where the
+   pointer is (a glint on hover, a dent on press).
    When adding JS, ask: "does this still work and look right if this code never
    runs?" If not, rethink it.
 
@@ -139,7 +139,7 @@ src/
       ClayTextarea.vue (+ .stories.ts)
   composables/
     press.ts                  # usePress — minimum press duration (enhancement)
-    lean.ts                   # useLean — pointer position as CSS properties
+    pointer.ts                # usePointer — pointer position as CSS properties
   templates/                  # compositions/recipes (e.g. LoginForm) — demos
   assets/scss/
     _functions.scss           # clay-outline() helper function
@@ -394,9 +394,11 @@ JS lives in `src/composables/` and is always optional:
   touch, pen, `Space`, `Enter`). When JS timing must match CSS, read it back
   from the computed style instead of duplicating the constant — it parses
   `--clay-ease-duration` in `onMounted`.
-- `useLean` writes `--clay-pointer-x` / `-y` / `-presence` on the element,
-  eased frame by frame. The lamp never moves: the component's CSS decides
-  what to do with them (a tilt, a glint).
+- `usePointer` writes `--clay-pointer-x` / `-y` / `-presence` on the element,
+  eased frame by frame. The lamp never moves and **nothing rotates**: on
+  hover `ClayButton` only draws a glint under the pointer; on press the glint
+  turns into a thumbprint and the body sinks on the pressed side while
+  bulging out of the other (asymmetric `inset`, no 3D transform).
 
 ### Dark mode
 
@@ -422,8 +424,8 @@ A new component needs **no dark-mode block** as long as it paints through
 
 ### User preferences
 
-`prefers-reduced-motion` zeroes `--clay-prefers-motion` (growth, lift, lean
-and label scale are multiplied by it) and replaces the spring with `ease-out`;
+`prefers-reduced-motion` zeroes `--clay-prefers-motion` (growth, lift, the
+press bias and label scale are multiplied by it) and replaces the spring with `ease-out`;
 `prefers-contrast: more` sets `--clay-prefers-contrast` (real outlines, pure
 ink); `forced-colors` gets a plain system-color rendering per component; hover
 states sit behind `@media (hover: hover)` so they never stick after a tap.

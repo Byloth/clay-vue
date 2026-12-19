@@ -6,16 +6,16 @@ const _SMOOTHING = 0.2;
 const _THRESHOLD = 0.004;
 
 /**
- * Tells an element where the pointer is, so it can lean toward it.
+ * Tells an element where the pointer is.
  *
  * Writes three custom properties on the element, eased frame by frame:
  *  `--clay-pointer-x` / `--clay-pointer-y` (-1 … 1 from its center) and
  *  `--clay-pointer-presence` (0 … 1). The lamp of the scene never moves:
- *  what to do with these (a tilt, a glint) is up to the component's CSS.
+ *  what to do with these (a glint, a dent) is up to the component's CSS.
  *
- * It's an enhancement only: without it, the element simply doesn't lean.
+ * It's an enhancement only: without it, the element simply ignores the pointer.
  */
-export function useLean($el: Ref<HTMLElement | null>): void
+export function usePointer($el: Ref<HTMLElement | null>): void
 {
     const _current = { x: 0, y: 0, presence: 0 };
     const _target = { x: 0, y: 0, presence: 0 };

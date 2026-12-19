@@ -1,7 +1,7 @@
 <script lang="ts" setup>
     import { computed, ref } from "vue";
 
-    import { useLean } from "../composables/lean";
+    import { usePointer } from "../composables/pointer";
     import { usePress } from "../composables/press";
 
     const props = defineProps({
@@ -20,7 +20,7 @@
     // Both are enhancements: with JS off the button still
     //  hovers, focuses and squashes through CSS alone.
     const active = usePress($el);
-    useLean($el);
+    usePointer($el);
 
     const classes = computed((): Record<string, boolean> => ({
         "clay-button--small": props.small,
@@ -54,7 +54,6 @@
             --clay-button-spacing-y: 0.55em;
 
             --clay-button-growth: 0.12em;
-            --clay-button-lean: 5deg;
         }
     }
 
@@ -71,14 +70,20 @@
             --clay-pointer-presence: 0;
 
             --_clay-grow: calc(var(--clay-button-growth) * var(--clay-prefers-motion));
-            --_clay-lean: calc(var(--clay-button-lean) * var(--clay-pointer-presence) *
-                               var(--clay-prefers-motion) * (1 + var(--clay-state-press)));
+
+            // Where the press lands, -0.7 … 0.7 on each axis:
+            //  0 until pressed, and 0 without a pointer.
+            --_clay-bias: calc(var(--clay-pointer-presence) * var(--clay-state-press) *
+                               var(--clay-prefers-motion) * 0.7);
+            --_clay-bx: calc(var(--clay-pointer-x) * var(--_clay-bias));
+            --_clay-by: calc(var(--clay-pointer-y) * var(--_clay-bias));
 
             // Shorthands for the long shadow lists below.
             --_clay-depth: var(--clay-state-depth);
             --_clay-press: var(--clay-state-press);
-            --_clay-px: calc(var(--clay-pointer-x) * var(--clay-pointer-presence));
-            --_clay-py: calc(var(--clay-pointer-y) * var(--clay-pointer-presence));
+            --_clay-at: calc(50% + var(--clay-pointer-x) * 50%) calc(50% + var(--clay-pointer-y) * 50%);
+            --_clay-dent: calc(var(--clay-pointer-presence) * var(--_clay-press));
+            --_clay-glint: calc(var(--clay-pointer-presence) * (1 - var(--_clay-press)));
 
             background: transparent;
             border: 0.0625em solid transparent;
@@ -99,9 +104,6 @@
             text-align: center;
             text-shadow: 0 0.045em 0.02em oklch(from var(--_clay-ink) calc(1 - l) 0 0 / 0.35);
             touch-action: manipulation;
-            transform: perspective(40em)
-                       rotateX(calc(var(--clay-pointer-y) * var(--_clay-lean) * -1))
-                       rotateY(calc(var(--clay-pointer-x) * var(--_clay-lean)));
 
             transition: --clay-state-grow-x var(--clay-ease-duration) var(--clay-ease-function),
                         --clay-state-grow-y var(--clay-ease-duration) var(--clay-ease-function),
@@ -127,7 +129,14 @@
                 border-radius: inherit;
                 content: "";
                 corner-shape: inherit;
-                inset: calc(-1 * var(--clay-state-grow-y)) calc(-1 * var(--clay-state-grow-x));
+
+                // A press sinks the side it lands on and the
+                //  clay bulges out of the opposite one.
+                inset: calc(-1 * var(--clay-state-grow-y) * (1 - var(--_clay-by)))
+                       calc(-1 * var(--clay-state-grow-x) * (1 - var(--_clay-bx)))
+                       calc(-1 * var(--clay-state-grow-y) * (1 + var(--_clay-by)))
+                       calc(-1 * var(--clay-state-grow-x) * (1 + var(--_clay-bx)));
+
                 pointer-events: none;
                 position: absolute;
                 z-index: -1;
@@ -154,19 +163,28 @@
                                 calc(0.1em + var(--_clay-depth) * 0.14em)
                                 calc(var(--_clay-depth) * -0.05em)
                                 rgb(from var(--_clay-shadow) r g b / 0.5),
-                            calc(var(--_clay-lx) * var(--_clay-depth) * 0.3em - var(--_clay-px) * 0.1em)
-                                calc(var(--_clay-ly) * var(--_clay-depth) * 0.3em - var(--_clay-py) * 0.1em)
+                            calc(var(--_clay-lx) * var(--_clay-depth) * 0.3em)
+                                calc(var(--_clay-ly) * var(--_clay-depth) * 0.3em)
                                 calc(var(--_clay-depth) * 0.7em)
                                 calc(var(--_clay-depth) * -0.15em)
                                 rgb(from var(--_clay-shadow) r g b / calc(0.35 * (1 - var(--clay-theme-emit))));
             }
             &::after
             {
-                // A glint that follows the pointer, over the resting hotspot.
-                background: radial-gradient(circle at calc(50% + var(--clay-pointer-x) * 50%)
-                                                      calc(50% + var(--clay-pointer-y) * 50%),
-                                            rgb(255 255 255 / calc(0.3 * var(--clay-pointer-presence))),
+                // On hover, a glint under the pointer. On press it turns into a
+                //  thumbprint: dark where the clay sinks, lit on the wall facing
+                //  the lamp. All of it sits over the resting hotspot.
+                background: radial-gradient(circle at var(--_clay-at),
+                                            rgb(255 255 255 / calc(0.3 * var(--_clay-glint))),
                                             rgb(255 255 255 / 0) 65%),
+                            radial-gradient(circle at calc(50% + var(--clay-pointer-x) * 50% + var(--_clay-lx) * 0.5em)
+                                                      calc(50% + var(--clay-pointer-y) * 50% + var(--_clay-ly) * 0.5em),
+                                            rgb(255 255 255 / calc(0.45 * var(--_clay-dent))),
+                                            rgb(255 255 255 / 0) 0.9em),
+                            radial-gradient(circle at var(--_clay-at),
+                                            rgb(0 0 0 / calc(0.24 * var(--_clay-dent))),
+                                            rgb(0 0 0 / calc(0.1 * var(--_clay-dent))) 0.6em,
+                                            rgb(0 0 0 / 0) 1.3em),
                             radial-gradient(ellipse 70% 42% at calc(50% - var(--_clay-lx) * 30%)
                                                                calc(50% - var(--_clay-ly) * 38%),
                                             rgb(255 255 255 / calc(0.3 * (1 - var(--_clay-press)))),
@@ -191,6 +209,7 @@
                 display: inline-block;
                 pointer-events: none;
                 scale: var(--clay-state-scale-x) var(--clay-state-scale-y);
+                translate: calc(var(--_clay-bx) * -0.08em) calc(var(--_clay-by) * -0.05em);
             }
 
             // No hover that sticks after a tap on touch screens.
