@@ -136,9 +136,10 @@
                 // High-contrast outline, focus ring, the two halos of the night,
                 //  then contact, sinking, lift and ambient shadows.
                 //
-                // Once pressed the button sinks into the surface, whose lip
-                //  shades it from the lamp's side: a tight ring all around
-                //  plus a shadow cast *toward* the light replace the others.
+                // Once pressed the button sits in a hole, like any well of
+                //  the system: a dark crevice all around, the far lip of the
+                //  hole catching the light and the ground dipping toward it
+                //  on the lamp's side replace the other shadows.
                 box-shadow: inset 0 0 0 calc(var(--clay-prefers-contrast) * 0.09em) var(--_clay-ink),
                             0 0 0 var(--clay-state-ring) var(--clay-button-color-outline, var(--_clay-ring)),
                             0 0 0.5em 0 rgb(from var(--_clay-on) r g b / calc(0.3 * var(--_clay-halo))),
@@ -146,9 +147,11 @@
                                 rgb(from var(--_clay-on) r g b / calc(0.28 * var(--_clay-halo))),
                             calc(var(--_clay-lx) * 0.03em) calc(var(--_clay-ly) * 0.04em) 0.06em 0
                                 rgb(from var(--_clay-shadow) r g b / calc(0.5 * (1 - var(--_clay-press)))),
-                            0 0 0.125em 0 rgb(from var(--_clay-shadow) r g b / calc(0.5 * var(--_clay-press))),
-                            calc(var(--_clay-lx) * -0.25em) calc(var(--_clay-ly) * -0.25em) 0.25em 0
-                                rgb(from var(--_clay-shadow) r g b / calc(0.34 * var(--_clay-press))),
+                            0 0 0.03em 0.025em rgb(from var(--_clay-shadow) r g b / calc(0.6 * var(--_clay-press))),
+                            calc(var(--_clay-lx) * 0.09em) calc(var(--_clay-ly) * 0.09em) 0.03em 0
+                                rgb(255 255 255 / calc((0.12 + 0.78 * var(--clay-theme-sheen)) * var(--_clay-press))),
+                            calc(var(--_clay-lx) * -0.1em) calc(var(--_clay-ly) * -0.1em) 0.2em 0
+                                rgb(from var(--_clay-shadow) r g b / calc(0.32 * var(--_clay-press))),
                             calc(var(--_clay-lx) * var(--_clay-depth) * 0.12em)
                                 calc(var(--_clay-ly) * var(--_clay-depth) * 0.12em)
                                 calc(0.1em + var(--_clay-depth) * 0.14em)
@@ -172,8 +175,9 @@
                                             rgb(255 255 255 / calc(0.3 * (1 - 0.4 * var(--_clay-press)))),
                                             rgb(255 255 255 / 0) 70%);
 
-                // Rim light, crisp far edge, puff highlight, puff shade and the pressed dimple.
-                //  A pressed button is still lit from above: the highlights dim, they don't vanish.
+                // Rim light, crisp far edge, puff highlight and puff shade; then, once
+                //  pressed, the wall of the hole shading the button from the lamp's side
+                //  and all around. The highlights only dim: it is still lit from above.
                 box-shadow: inset calc(var(--_clay-lx) * 0.03em) calc(var(--_clay-ly) * 0.03em) 0.03em
                                 rgb(255 255 255 / calc(0.5 * (1 - 0.7 * var(--_clay-press)))),
                             inset calc(var(--_clay-lx) * -0.0625em) calc(var(--_clay-ly) * -0.0625em) 0.125em
@@ -181,8 +185,10 @@
                             inset calc(var(--_clay-lx) * 0.25em) calc(var(--_clay-ly) * 0.25em) 0.5em
                                 rgb(255 255 255 / calc(0.25 * (1 - 0.4 * var(--_clay-press)))),
                             inset calc(var(--_clay-lx) * -0.25em) calc(var(--_clay-ly) * -0.25em) 0.5em
-                                rgb(0 0 0 / 0.25),
-                            inset 0 0 0.125em rgb(0 0 0 / calc(0.25 * var(--_clay-press)));
+                                rgb(0 0 0 / calc(0.25 * (1 - 0.6 * var(--_clay-press)))),
+                            inset calc(var(--_clay-lx) * 0.2em) calc(var(--_clay-ly) * 0.2em) 0.3em
+                                rgb(0 0 0 / calc(0.3 * var(--_clay-press))),
+                            inset 0 0 0.3em rgb(0 0 0 / calc(0.2 * var(--_clay-press)));
 
                 mix-blend-mode: luminosity;
             }
