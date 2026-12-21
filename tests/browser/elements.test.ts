@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { afterAll, describe, expect, it } from "vitest";
 import type { Page } from "playwright-core";
 
@@ -17,16 +19,19 @@ describe.skipIf(!(available))("framework-agnostic", () =>
             </clay-button>
         </form>`;
 
-    it("works with the script before the markup, as in the README", async () =>
+    it("works exactly as the README says", async () =>
     {
-        const page = await plain(`
-            ${stylesheet}${script}
-            <clay-card>
-                <clay-button><button id="a">Click me!</button></clay-button>
-            </clay-card>`);
+        const [, snippet] = /```html\n([\s\S]*?)```/.exec(readFileSync("README.md", "utf-8"))!;
+        const page = await plain(snippet
+            .replace("https://unpkg.com/@byloth/clay-vue@next/dist/clay-vue.css", "clay-vue.css")
+            .replace("https://unpkg.com/@byloth/clay-vue@next", "clay-vue.global.js"));
 
-        expect(await page.innerText("#a")).toBe("Click me!");
-        expect(await page.locator("clay-card > clay-button > #a").count()).toBe(1);
+        const button = page.locator("clay-card > clay-button > button");
+
+        expect(await button.innerText()).toBe("Click me!");
+        expect(await button.evaluate((el) => getComputedStyle(el, "::before").boxShadow)).not.toBe("none");
+        expect(await page.evaluate(() => customElements.get("clay-button") !== undefined)).toBe(true);
+        expect(await page.content()).not.toContain("unpkg.com");
     });
 
     it("never touches its children, so any framework can re-render them", async () =>

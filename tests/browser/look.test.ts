@@ -115,6 +115,106 @@ describe.skipIf(!(available))("contrast", () =>
     }
 });
 
+describe.skipIf(!(available))("lighting up at night", () =>
+{
+    it("never lets the label melt into the button on the way", async () =>
+    {
+        const buttons = _tones.map((tone) => `<button class="clay-button clay-button--${tone}">${tone}</button>`);
+        const page = await open(`<body data-clay-theme="dark">${buttons.join("")}`);
+
+        const worst = await page.evaluate(async () =>
+        {
+            const context = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+            const luminance = (color: string): number =>
+            {
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+
+                const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) =>
+                    (value <= 10.31 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+
+            let min = 21;
+            for (const el of document.querySelectorAll("button"))
+            {
+                const style = getComputedStyle(el);
+
+                el.setAttribute("data-clay-pressed", "");
+                for (const animation of el.getAnimations()) { animation.pause(); }
+
+                // Step by step, or a slow machine would skip the frames that matter.
+                for (let time = 0; time <= 90; time += 3)
+                {
+                    for (const animation of el.getAnimations()) { animation.currentTime = time; }
+
+                    const one = luminance(style.color);
+                    const other = luminance(style.getPropertyValue("--_clay-fill"));
+                    min = Math.min(min, (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05));
+                }
+            }
+
+            return min;
+        });
+
+        expect(worst).toBeGreaterThanOrEqual(4);
+    });
+});
+
+describe.skipIf(!(available))("outlines", () =>
+{
+    for (const theme of ["light", "dark"])
+    {
+        it(`stand out 3:1 from whatever they're on (${theme})`, async () =>
+        {
+            const buttons = _tones.map((tone) => `<button class="clay-button clay-button--${tone}">${tone}</button>`);
+            const page = await open(`<body data-clay-theme="${theme}">${buttons.join("")}`);
+
+            const contrasts = await page.evaluate(() =>
+            {
+                const context = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+                const luminance = (color: string): number =>
+                {
+                    context.fillStyle = color;
+                    context.fillRect(0, 0, 1, 1);
+
+                    const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) =>
+                        (value <= 10.31 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                };
+                const ratio = (one: string, other: string): number =>
+                {
+                    const [dark, light] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+
+                    return (light + 0.05) / (dark + 0.05);
+                };
+
+                // Custom properties aren't resolved to a color: a real one is.
+                const probe = document.body.appendChild(document.createElement("i"));
+                const color = (name: string): string =>
+                {
+                    probe.style.color = `var(--clay-color-${name})`;
+
+                    return getComputedStyle(probe).color;
+                };
+
+                const surfaces = ["ground", "surface", "well"].map((name): [string, string] => [name, color(name)]);
+                const outlines = [...document.querySelectorAll("button")].map((el): [string, string] =>
+                    [`ring of ${el.textContent}`, getComputedStyle(el).outlineColor]);
+
+                return [["edge", color("edge")], ...outlines].flatMap(([outline, one]) =>
+                    surfaces.map(([surface, other]): [string, number] =>
+                        [`${outline} on ${surface}`, ratio(one, other)]));
+            });
+
+            for (const [name, value] of contrasts) { expect(value, name).toBeGreaterThanOrEqual(3); }
+            expect(contrasts.length).toBe(36);
+        });
+    }
+});
+
 describe.skipIf(!(available))("themes", () =>
 {
     const _night = (page: Page, selector: string): Promise<string> => page.locator(selector).evaluate((el) =>
