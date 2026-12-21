@@ -53,6 +53,10 @@ frameworks.
   images whenever the size changes: seconds, on a large surface. *One lens* resizes in tens of milliseconds, but paints
   10–40% slower in software. The playground has a "Race them" button: which one stays depends on what it says on a real
   GPU.
+  Both follow the optics of [this article](https://kube.io/blog/liquid-glass-css-svg/), but for one thing: the `scale` of
+  a displacement map moves pixels by half of it at most, not by all of it (measured: 20 px with a scale of 40). Two ideas
+  from there are missing: a *lip* profile, convex outside and concave inside, which suits the thumb of a switch; and
+  animating `scale`, which makes glass appear without drawing anything again.
 - **Sundial**: scrolling, or the time of the day, moves the lamp and all the shadows with it.
 - **The slab feels it**: pressing a button also lowers the card it's on.
 - **Handmade**: `random()` makes every piece slightly different.
