@@ -1,0 +1,267 @@
+@use "../functions" as fn;
+@use "../layers";
+@use "../mixins";
+
+// The same look however the element got there: a class, or `<clay-button>`,
+//  which is only a wrapper around a native control and needs no JavaScript.
+$_button: ".clay-button, :where(clay-button, [data-clay='button']) > :where(button, a)";
+
+$_tones: coral, sun, mint, lilac, rose, success, warning, danger, info;
+
+@function _modifier($name, $attribute)
+{
+    @return ".clay-button--#{$name}, :where(clay-button, [data-clay='button']):where(#{$attribute}) > :where(button, a)";
+}
+
+@layer clay.theme
+{
+    // Only plain values live here. `--clay-button-tone`, `-ink`, `-ring` and
+    //  `-roundness` are optional: they are fallbacks at the point of use, so that
+    //  overriding what they alias on any wrapper still reaches the button.
+    :root
+    {
+        --clay-button-spacing-x: 1.2em;
+        --clay-button-spacing-y: 0.65em;
+
+        --clay-button-growth: 0.14em;
+        --clay-button-travel: 0.2em;
+    }
+}
+
+@layer clay.components
+{
+    :where(clay-button, [data-clay="button"])
+    {
+        display: contents;
+    }
+
+    #{$_button}
+    {
+        --_clay-growth: calc(var(--clay-button-growth) * var(--clay-prefers-motion));
+        --_clay-travel: calc(var(--clay-button-travel) * var(--clay-prefers-motion));
+
+        @include mixins.clay-light;
+        @include mixins.clay-paint(var(--clay-button-tone, var(--clay-color-primary)));
+        @include mixins.clay-motion;
+        @include mixins.clay-focus-ring(var(--clay-button-ring, var(--_clay-ring)));
+
+        align-items: center;
+        appearance: none;
+        background: none;
+        border: none;
+        border-radius: var(--clay-button-roundness, var(--clay-shape-button));
+        box-sizing: border-box;
+        color: var(--clay-button-ink, var(--_clay-ink));
+        corner-shape: var(--clay-shape-corner);
+        cursor: pointer;
+        display: inline-flex;
+        font-family: inherit;
+        font-size: 1em;
+        font-weight: bold;
+        gap: 0.45em;
+        isolation: isolate;
+        justify-content: center;
+        line-height: 1.3;
+        margin: 0;
+        max-width: 100%;
+        overflow-wrap: break-word;
+        padding: var(--clay-button-spacing-y) var(--clay-button-spacing-x);
+        position: relative;
+        text-align: center;
+        text-decoration: none;
+        text-shadow: #{fn.along-light(0.045em)} 0.02em
+            oklch(from currentColor calc(1 - l) 0 0 / calc(0.3 * (1 - var(--_clay-lit))));
+        text-wrap: balance;
+        touch-action: manipulation;
+        user-select: none;
+        vertical-align: middle;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none;
+
+        &::before
+        {
+            @include mixins.clay-layer;
+            @include mixins.clay-body;
+        }
+        &::after
+        {
+            @include mixins.clay-layer;
+            @include mixins.clay-sheen;
+        }
+
+        & > .clay-button__label
+        {
+            @include mixins.clay-label;
+
+            align-items: inherit;
+            display: inline-flex;
+            gap: inherit;
+            justify-content: inherit;
+        }
+
+        // No hover that sticks after a tap on touch screens.
+        @media (hover: hover)
+        {
+            &:hover:where(:not(:disabled, [aria-disabled="true"]))
+            {
+                @include mixins.clay-awake;
+            }
+        }
+        &:focus-visible
+        {
+            @include mixins.clay-awake;
+
+            --_clay-state-ring: max(0.15em, 2px);
+        }
+
+        // A toggle that is on stays down in its hole, and lit at night.
+        &[aria-pressed="true"]
+        {
+            @include mixins.clay-pressed;
+
+            --_clay-state-sink: calc(0.6 * var(--_clay-travel));
+        }
+
+        // `:active` lasts until the button is let go, wherever that happens: it must
+        //  look pressed only while letting go would click it.
+        //
+        // `:where()` keeps every state at the same specificity: the last one wins.
+        &:active:where(:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"])),
+        &[data-clay-pressed]
+        {
+            @include mixins.clay-pressed;
+
+            --_clay-spring: var(--clay-spring-press);
+            --_clay-fade: 0.09s ease-out;
+            --_clay-lag: 0s;
+        }
+
+        // No `pointer-events: none`: a click would go through the button and reach
+        //  whatever is behind it. An inert control swallows it instead.
+        &:disabled,
+        &[aria-disabled="true"]
+        {
+            cursor: not-allowed;
+        }
+        &:disabled,
+        &[aria-disabled="true"]:not([aria-busy="true"])
+        {
+            // Dry clay: it's still there, solid, but there's no life in it.
+            --_clay-state-depth: 0.3;
+
+            filter: saturate(0.25);
+            opacity: 0.6;
+        }
+
+        // Something is cooking: the clay breathes, warm, until it's done.
+        &[aria-busy="true"]
+        {
+            cursor: progress;
+
+            & > .clay-button__label
+            {
+                opacity: 0.65;
+            }
+
+            @media (prefers-reduced-motion: no-preference)
+            {
+                animation: clay-breathe 1.4s ease-in-out infinite alternate;
+            }
+        }
+    }
+
+    // A size is just a font size: everything else is in `em`.
+    #{_modifier(small, "[size='small']")}
+    {
+        font-size: 0.75em;
+    }
+    #{_modifier(large, "[size='large']")}
+    {
+        font-size: 1.5em;
+    }
+    #{_modifier(block, "[block]")}
+    {
+        display: flex;
+        width: 100%;
+    }
+
+    #{_modifier(neutral, "[tone='neutral']")}
+    {
+        --_clay-tone: var(--clay-button-tone, var(--clay-color-surface));
+    }
+    @each $tone in $_tones
+    {
+        #{_modifier($tone, "[tone='#{$tone}']")}
+        {
+            --_clay-tone: var(--clay-button-tone, var(--clay-color-#{$tone}));
+        }
+    }
+
+    @media (prefers-contrast: more)
+    {
+        #{$_button}
+        {
+            &::before
+            {
+                border: 0.09em solid currentColor;
+            }
+            &::after
+            {
+                content: none;
+            }
+        }
+    }
+
+    // The clay is gone, and that's fine: what's left is a clear, native button.
+    @media (forced-colors: active)
+    {
+        #{$_button}
+        {
+            background: none;
+            color: ButtonText;
+            forced-color-adjust: none;
+            outline-color: Highlight;
+            text-shadow: none;
+
+            &::before
+            {
+                background: ButtonFace;
+                border: 0.0625em solid currentColor;
+            }
+            &::after
+            {
+                content: none;
+            }
+
+            &:active,
+            &[data-clay-pressed],
+            &[aria-pressed="true"]
+            {
+                color: HighlightText;
+
+                &::before
+                {
+                    background: Highlight;
+                }
+            }
+            &:disabled,
+            &[aria-disabled="true"]
+            {
+                color: GrayText;
+                filter: none;
+                opacity: 1;
+            }
+        }
+        :where(a).clay-button,
+        :where(clay-button, [data-clay="button"]) > :where(a)
+        {
+            color: LinkText;
+        }
+    }
+}
+
+@keyframes clay-breathe
+{
+    from { --_clay-state-glow: 0; --_clay-state-depth: 0.8; }
+    to { --_clay-state-glow: 1; --_clay-state-depth: 1.8; }
+}

@@ -1,238 +1,131 @@
 <script lang="ts" setup>
-    import { computed, onMounted, ref } from "vue";
-    import { useEventListener } from "@vueuse/core";
+    import { computed, useTemplateRef } from "vue";
+    import type { ButtonHTMLAttributes, Component } from "vue";
 
-    import type { Timeout } from "../types";
+    import { useEnhancements } from "../composables/enhancements";
+    import type { Size, Tone } from "../types";
 
-    const props = defineProps({
-        small: {
-            default: false,
-            type: Boolean
-        },
-        large: {
-            default: false,
-            type: Boolean
-        }
+    // The native attributes and events are typed here but not declared as props:
+    //  they simply fall through to the root element.
+    interface ClayButtonProps extends /* @vue-ignore */ Omit<ButtonHTMLAttributes, "disabled" | "onClick" | "type">
+    {
+        /** What to render instead of a `<button>`: a `RouterLink`, for instance. */
+        as?: string | Component;
+
+        /** Renders a link. */
+        href?: string;
+
+        type?: "button" | "submit" | "reset";
+        size?: Size;
+        tone?: Tone;
+        block?: boolean;
+
+        /** Makes it a toggle, `v-model:pressed` included. Left out, it's an ordinary button. */
+        pressed?: boolean;
+
+        disabled?: boolean;
+
+        /** Busy: keeps its place and the focus, but ignores clicks. */
+        loading?: boolean;
+    }
+
+    const props = withDefaults(defineProps<ClayButtonProps>(), {
+        as: undefined,
+        href: undefined,
+
+        // A native `<button>` submits the form around it unless told otherwise.
+        type: "button",
+        size: "medium",
+        tone: "primary",
+
+        // A missing boolean would otherwise be `false`: a toggle, and off.
+        pressed: undefined
     });
 
-    const active = ref(false);
+    const emit = defineEmits<{ "click": [event: MouseEvent], "update:pressed": [value: boolean] }>();
+
+    const $el = useTemplateRef<HTMLElement | { $el: HTMLElement }>("$el");
+
+    const inert = computed((): boolean => (props.disabled) || (props.loading));
+
+    const tag = computed((): string | Component => props.as ?? ((props.href === undefined) ? "button" : "a"));
     const classes = computed((): Record<string, boolean> => ({
-        "clay-button--small": props.small,
-        "clay-button--large": props.large,
-        "clay-button--active": active.value
+        [`clay-button--${props.size}`]: props.size !== "medium",
+        [`clay-button--${props.tone}`]: props.tone !== "primary",
+        "clay-button--block": props.block
     }));
 
-    const $el = ref<HTMLButtonElement | null>(null);
-
-    let _easeDuration = 333;
-    let _timestamp = 0;
-    let _timeoutId: Timeout | null = null;
-
-    const onMouseDown = (event: MouseEvent): void =>
+    const attributes = computed((): Record<string, unknown> =>
     {
-        active.value = true;
+        const common = {
+            "aria-busy": props.loading || undefined,
+            "aria-disabled": inert.value || undefined,
+            "aria-pressed": props.pressed
+        };
 
-        _timestamp = event.timeStamp;
-    };
-    const onMouseUp = (event: MouseEvent): void =>
-    {
-        const elapsed = event.timeStamp - _timestamp;
-        if (elapsed > _easeDuration)
+        if (tag.value === "button")
         {
-            active.value = false;
+            // `disabled` alone says it all; while loading the button keeps the
+            //  focus instead, so whoever pressed it doesn't lose their place.
+            return {
+                ...common,
 
-            return;
+                "aria-disabled": props.loading || undefined,
+                "disabled": props.disabled,
+                "type": props.type
+            };
         }
 
-        if (_timeoutId) { clearTimeout(_timeoutId); }
-        _timeoutId = setTimeout((): void =>
-        {
-            active.value = false;
-            _timeoutId = null;
+        // Any other component (a `RouterLink`) finds its own `href`.
+        if (props.href === undefined) { return common; }
 
-        }, (_easeDuration - elapsed));
+        // There's no such thing as a disabled link: without `href` it's just text.
+        return inert.value ? { ...common, role: "link" } : { ...common, href: props.href };
+    });
+
+    // On its way down, before whatever is listening (a `RouterLink` included).
+    const onClickCapture = (event: MouseEvent): void =>
+    {
+        if (!(inert.value)) { return; }
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    };
+    const onClick = (event: MouseEvent): void =>
+    {
+        if (props.pressed !== undefined) { emit("update:pressed", !(props.pressed)); }
+        emit("click", event);
     };
 
-    onMounted((): void =>
+    const element = computed((): HTMLElement | null =>
     {
-        // eslint-disable-next-line no-console
-        if (!($el.value)) { return console.warn("The button element is not mounted yet."); }
+        const el = $el.value;
 
-        const computedStyle = window.getComputedStyle($el.value);
-        const propertyValue = computedStyle.getPropertyValue("--clay-ease-duration");
+        return ((el) && ("$el" in el)) ? el.$el : (el ?? null);
+    });
 
-        _easeDuration = parseFloat(propertyValue);
-        if (_easeDuration < 1) { _easeDuration *= 1000; }
+    // An enhancement: with JS off the button still hovers, focuses and
+    //  squashes through CSS alone.
+    useEnhancements();
 
-        useEventListener("mouseup", onMouseUp);
+    defineExpose({
+        element: element,
+
+        focus: (options?: FocusOptions): void => element.value?.focus(options),
+        blur: (): void => element.value?.blur(),
+        click: (): void => element.value?.click()
     });
 </script>
 
 <template>
-    <button ref="$el"
-            class="clay-button"
-            :class="classes"
-            @mousedown="onMouseDown">
-        <slot></slot>
-    </button>
+    <component :is="tag"
+               ref="$el"
+               class="clay-button"
+               :class="classes"
+               v-bind="attributes"
+               @click="onClick"
+               @click.capture="onClickCapture">
+        <span class="clay-button__label"><slot></slot></span>
+    </component>
 </template>
 
-<style lang="scss">
-    @use "@/assets/scss/functions";
-    @use "@/assets/scss/layers";
-    @use "@/assets/scss/mixins";
-
-    @layer clay.theme
-    {
-        :root
-        {
-            --clay-button-color-background: var(--clay-color-primary);
-            --clay-button-color-outline: oklch(from var(--clay-button-color-background) l c calc(h + 180));
-            --clay-button-color-shadow: oklch(from var(--clay-button-color-background) calc(l - 0.25) c h);
-            --clay-button-color-text: #FFFFFF;
-
-            --clay-button-spacing-x: 1em;
-            --clay-button-spacing-y: 0.5em;
-            --clay-button-spacing: var(--clay-button-spacing-y) var(--clay-button-spacing-x);
-
-            --clay-button-roundness: var(--clay-button-spacing-x);
-
-            --clay-button-scaling: 1.1;
-            --clay-button-translation: 0 -0.0625em;
-        }
-
-        @media (prefers-color-scheme: dark)
-        {
-            :root
-            {
-                --clay-button-color-background: oklch(from var(--clay-color-primary) calc(l - 0.3) c h);
-                --clay-button-color-background-glow: oklch(from var(--clay-button-color-background) calc(l + 0.2) c h);
-                --clay-button-color-outline: oklch(from var(--clay-button-color-background-glow) l c calc(h + 180));
-                --clay-button-color-shadow: #000000;
-            }
-        }
-    }
-
-    @layer clay.components
-    {
-        .clay-button
-        {
-            background-color: var(--clay-button-color-background);
-            background-image: linear-gradient(rgba(from #FFFFFF r g b / 0.25),
-                                              rgba(from #000000 r g b / 0.125));
-            background-blend-mode: overlay;
-            border: none;
-            border-radius: var(--clay-button-roundness);
-            box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $opacity: 0),
-                        0 0.1em 0.2em -0.1em rgba(from var(--clay-button-color-shadow) r g b / 0.75);
-
-            color: var(--clay-button-color-text);
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 1em;
-            font-weight: bold;
-            outline: none;
-            padding: var(--clay-button-spacing);
-            perspective: 0;
-            position: relative;
-            transition: background-color var(--clay-ease-duration) var(--clay-ease-function),
-                        box-shadow var(--clay-ease-duration) var(--clay-ease-function),
-                        color var(--clay-ease-duration) var(--clay-ease-function),
-                        scale var(--clay-ease-duration) var(--clay-ease-function),
-                        translate var(--clay-ease-duration) var(--clay-ease-function);
-
-            &::before
-            {
-                @include mixins.clay-shadow-puff($intensity: 0.5);
-
-                border-radius: var(--clay-button-roundness);
-                content: "";
-                inset: 0;
-                mix-blend-mode: luminosity;
-                position: absolute;
-                transition: box-shadow var(--clay-ease-duration) var(--clay-ease-function);
-                z-index: -1;
-            }
-
-            &:hover
-            {
-                box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $opacity: 0),
-                            0 0.25em 0.25em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.333);
-
-                scale: var(--clay-button-scaling);
-                translate: var(--clay-button-translation);
-            }
-            &:focus-visible
-            {
-                box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $width: 0.15em),
-                            0 0.25em 0.25em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.333);
-
-                scale: var(--clay-button-scaling);
-                translate: var(--clay-button-translation);
-            }
-            &:active,
-            &.clay-button--active
-            {
-                --clay-button-scaling: 1.2 0.9;
-                --clay-button-translation: 0 0.25em;
-
-                box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $opacity: 0),
-                            0 0 0.125em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.5),
-                            0 -0.25em 0.25em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.333);
-
-                &::before
-                {
-                    box-shadow: inset 0 0 0.125em 0 rgba(from #000000 r g b / 0.25),
-                                inset 0 0.2em 0.45em 0 rgba(from #000000 r g b / 0),
-                                inset 0 -0.2em 0.45em 0 rgba(from #000000 r g b / 0.25);
-                }
-            }
-
-            &.clay-button--small
-            {
-                font-size: 0.75em;
-            }
-            &.clay-button--large
-            {
-                font-size: 1.5em;
-            }
-        }
-
-        @media (prefers-color-scheme: dark)
-        {
-            .clay-button
-            {
-                box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $opacity: 0),
-                            0 0.1em 0.2em -0.1em rgba(from var(--clay-button-color-shadow) r g b / 0.5);
-                &:hover,
-                &:focus-visible,
-                &:active,
-                &.clay-button--active
-                {
-                    --clay-button-color-background: var(--clay-button-color-background-glow);
-                    --clay-button-color-shadow: var(--clay-button-color-background-glow);
-                }
-
-                &:hover
-                {
-                    box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $opacity: 0),
-                                0 0 0.5em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.25),
-                                0 0.25em 0.5em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.25);
-                }
-                &:focus-visible
-                {
-                    box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $width: 0.15em),
-                                0 0 0.5em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.25),
-                                0 0.25em 0.5em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.25);
-                }
-                &:active,
-                &.clay-button--active
-                {
-                    box-shadow: functions.clay-outline($color: var(--clay-button-color-outline), $opacity: 0),
-                                0 0 0.25em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.25),
-                                0 -0.25em 0.25em 0 rgba(from var(--clay-button-color-shadow) r g b / 0.25);
-                }
-            }
-        }
-    }
-</style>

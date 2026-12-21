@@ -1,0 +1,155 @@
+@use "./functions" as fn;
+@use "./layers";
+@use "./variables";
+
+// The palette is the primary turned around the wheel, and the neutrals borrow
+//  its hue: change that one color and everything follows. Whatever the primary
+//  is, though, a "danger" must still look like one: hence the floors.
+@function _accent($lightness, $chroma, $hue, $darkest: 0.6)
+{
+    @return oklch(from var(--clay-color-primary)
+                  clamp(#{$darkest}, l + #{$lightness}, 0.92) max(c + #{$chroma}, 0.12) #{$hue});
+}
+
+// A gray primary has no hue worth borrowing: its neutrals stay gray.
+@function _neutral($lightness, $chroma)
+{
+    @return fn.tint(var(--clay-color-primary), $lightness, fn.product("min(1, #{$chroma} / max(hypot(a, b), 0.0001))"));
+}
+
+/// Everything that depends on the primary and on the time of the day.
+///
+/// Themes are operators, not palettes: `--clay-theme-night` goes from 0 to 1
+///  and all the rest is computed from it, so no component ever branches on
+///  light / dark. These are relative values: they must be declared again
+///  wherever one of the two changes, which is what `data-clay-theme` is for.
+@mixin clay-theme
+{
+    --clay-color-coral: #{_accent(-0.02, 0.03, 40)};
+    --clay-color-sun: #{_accent(0.11, 0.03, 92, 0.78)};
+    --clay-color-mint: #{_accent(0.05, 0.01, 162, 0.7)};
+    --clay-color-lilac: #{_accent(-0.03, 0.01, 300)};
+    --clay-color-rose: #{_accent(-0.02, 0.03, 2)};
+
+    --clay-color-success: #{_accent(-0.02, 0.04, 152)};
+    --clay-color-warning: #{_accent(0.07, 0.03, 75, 0.74)};
+    --clay-color-danger: #{_accent(-0.08, 0.07, 25)};
+    --clay-color-info: var(--clay-color-primary);
+
+    --clay-color-ground: #{_neutral(fn.by-theme(0.955, 0.225), fn.by-theme(0.016, 0.022))};
+    --clay-color-surface: #{_neutral(fn.by-theme(0.993, 0.295), fn.by-theme(0.004, 0.028))};
+    --clay-color-well: #{_neutral(fn.by-theme(0.92, 0.175), fn.by-theme(0.026, 0.02))};
+    --clay-color-shadow: #{_neutral(fn.by-theme(0.42, 0), fn.by-theme(0.07, 0))};
+
+    // Text flips halfway through instead of fading: were the night animated, it
+    //  would otherwise melt into the ground on its way.
+    --_clay-dusk: clamp(0, (var(--clay-theme-night) - 0.5) * 100000, 1);
+
+    --clay-color-text: #{_neutral(calc(0.27 + 0.685 * var(--_clay-dusk)), 0.03)};
+    --clay-color-muted: #{_neutral(calc(0.46 - 0.19 * var(--clay-prefers-contrast) +
+                                        (0.3 + 0.385 * var(--clay-prefers-contrast)) * var(--_clay-dusk)), 0.035)};
+
+    // The outline of what is sunk: soft shades alone don't tell a field from the
+    //  page it's on. It has to reach 3:1 on ground, surface and well alike, and
+    //  it's as strong as the text for those who ask for more contrast.
+    --clay-color-edge: #{_neutral(calc(0.6 - 0.33 * var(--clay-prefers-contrast) +
+                                       (0.02 + 0.66 * var(--clay-prefers-contrast)) * var(--clay-theme-night)), 0.1)};
+
+    // What is dug in a surface is made of that surface: cards declare their own.
+    --clay-color-beneath: var(--clay-color-ground);
+
+    // How much of its light a resting colored object loses, how much of the
+    //  lamp clay gives back, how light the focus ring is.
+    --clay-theme-dim: #{fn.by-theme(0, 0.4)};
+    --clay-theme-gloss: #{fn.by-theme(1, 0.4)};
+    --clay-theme-ring: #{fn.by-theme(0.5, 0.8)};
+}
+
+@layer clay.theme
+{
+    :root
+    {
+        --clay-color-primary: #{variables.$color-primary};
+
+        --clay-font-family: #{variables.$font-family};
+
+        --clay-light-angle: #{variables.$light-angle};
+
+        --clay-shape-corner: #{variables.shape-value(corner)};
+        --clay-shape-button: #{variables.shape-value(button)};
+        --clay-shape-field: #{variables.shape-value(field)};
+        --clay-shape-check: #{variables.shape-value(check)};
+        --clay-shape-card: #{variables.shape-value(card)};
+
+        --clay-spring-press: #{variables.spring-value(variables.$spring-press)};
+        --clay-spring-release: #{variables.spring-value(variables.$spring-release)};
+
+        // 1 unless the user asked for less motion, 0 unless for more contrast.
+        --clay-prefers-motion: 1;
+        --clay-prefers-contrast: 0;
+
+        --clay-theme-night: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce)
+    {
+        :root
+        {
+            --clay-prefers-motion: 0;
+
+            --clay-spring-press: 100ms ease-out;
+            --clay-spring-release: 200ms ease-out;
+        }
+    }
+    @media (prefers-contrast: more)
+    {
+        :root
+        {
+            --clay-prefers-contrast: 1;
+        }
+    }
+    @media (prefers-color-scheme: dark)
+    {
+        :root
+        {
+            --clay-theme-night: 1;
+        }
+    }
+
+    // On `<html>` it forces a scheme, whatever the system says; on anything else
+    //  it opens a scope: a dark section, or one with a primary of its own.
+    [data-clay-theme="light"]
+    {
+        --clay-theme-night: 0;
+
+        color-scheme: light;
+    }
+    [data-clay-theme="dark"]
+    {
+        --clay-theme-night: 1;
+
+        color-scheme: dark;
+    }
+    :root:where([data-clay-theme]:not([data-clay-theme="light"], [data-clay-theme="dark"]))
+    {
+        color-scheme: light dark;
+    }
+
+    :root,
+    [data-clay-theme]
+    {
+        @include clay-theme;
+    }
+}
+
+// Only those who ask for it get a page made of clay: importing a button must
+//  not restyle the site around it.
+@layer clay.base
+{
+    [data-clay-theme]
+    {
+        background-color: var(--clay-color-ground);
+        color: var(--clay-color-text);
+        font-family: var(--clay-font-family);
+    }
+}

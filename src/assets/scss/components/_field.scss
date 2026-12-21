@@ -1,0 +1,266 @@
+@use "../functions" as fn;
+@use "../layers";
+@use "../mixins";
+
+// A label, a well with the native control in it, and what there is to say about
+//  it. `ClayInput` and `ClayTextarea` only write this markup for you.
+
+$_invalid: ":is(:user-invalid, [aria-invalid='true'])";
+
+@layer clay.theme
+{
+    // `--clay-field-tone`, `-ink`, `-ring`, `-edge`, `-floor` and `-roundness`
+    //  are optional: see their fallbacks below.
+    :root
+    {
+        --clay-field-spacing-x: 1.1em;
+        --clay-field-spacing-y: 0.65em;
+
+        --clay-field-growth: 0.12em;
+    }
+}
+
+@layer clay.components
+{
+    .clay-field
+    {
+        // The danger tone, at a lightness which reads as text on every surface.
+        --_clay-message: oklch(from var(--clay-color-danger) calc(var(--clay-theme-ring) - 0.03) c h);
+
+        box-sizing: border-box;
+        font-size: 1em;
+        margin: 0;
+        min-width: 0;
+        text-align: start;
+    }
+    .clay-field--small
+    {
+        font-size: 0.75em;
+    }
+    .clay-field--large
+    {
+        font-size: 1.5em;
+    }
+
+    .clay-field__label
+    {
+        display: block;
+        font-weight: bold;
+        line-height: 1.3;
+        margin-block-end: 0.3em;
+        padding-inline: var(--clay-field-spacing-x);
+        width: fit-content;
+
+        // The control already says it's required: this is for the eyes only.
+        .clay-field:has(.clay-field__control:required) > &::after
+        {
+            color: var(--_clay-message);
+            content: " *" / "";
+        }
+    }
+    .clay-field__label--hidden
+    {
+        clip-path: inset(50%);
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        padding: 0;
+        position: absolute;
+        white-space: nowrap;
+        width: 1px;
+    }
+
+    // A field is a hole in the surface: once focused, its floor rises to meet you.
+    .clay-field__well
+    {
+        --_clay-state-press: 1;
+        --_clay-growth: calc(var(--clay-field-growth) * var(--clay-prefers-motion));
+        --_clay-edge: var(--clay-field-edge, var(--clay-color-edge));
+        --_clay-edge-width: 0.0625em;
+
+        @include mixins.clay-light;
+        @include mixins.clay-paint(var(--clay-field-tone, var(--clay-color-primary)));
+        @include mixins.clay-focus-ring(var(--clay-field-ring, var(--_clay-ring)));
+        @include mixins.clay-motion;
+
+        align-items: center;
+        border-radius: var(--clay-field-roundness, var(--clay-shape-field));
+        box-sizing: border-box;
+        color: var(--clay-field-ink, var(--clay-color-text));
+        corner-shape: var(--clay-shape-corner);
+        cursor: text;
+        display: flex;
+        gap: 0.6em;
+        isolation: isolate;
+        line-height: 1.3;
+        padding-inline: var(--clay-field-spacing-x);
+        position: relative;
+
+        &::before
+        {
+            @include mixins.clay-part(state-press, state-glow, light-x, light-y, on, glow, rind, lit);
+            @include mixins.clay-layer;
+
+            // By day the floor takes the color of the surface it rises to, by night
+            //  it catches the light of the field.
+            background-color: color-mix(in oklab,
+                                        color-mix(in oklab, var(--clay-color-surface),
+                                                  var(--clay-field-floor, var(--clay-color-well))
+                                                  calc(var(--_clay-state-press) * 100%)),
+                                        var(--_clay-on) calc(var(--_clay-lit) * 14%));
+            box-shadow: inset 0 0 0 var(--_clay-edge-width) var(--_clay-edge),
+                        0 0 0.9em 0 #{fn.fade(var(--_clay-rind), 0.35, var(--_clay-lit))},
+                        inset 0 0 0.7em 0 #{fn.fade(var(--_clay-rind), 0.3, var(--_clay-lit))},
+                        #{fn.sunk($amount: var(--_clay-state-press))};
+        }
+
+        @media (hover: hover)
+        {
+            &:hover:where(:not(:has(> .clay-field__control:disabled)))
+            {
+                --_clay-state-glow: 0.35;
+                --_clay-state-press: 0.8;
+            }
+        }
+        &:has(> .clay-field__control#{$_invalid})
+        {
+            --_clay-tone: var(--clay-color-danger);
+            --_clay-edge: var(--_clay-message);
+            --_clay-edge-width: 0.12em;
+        }
+        &:has(> .clay-field__control:read-only:not(:disabled))
+        {
+            --_clay-state-press: 0.35;
+        }
+        &:has(> .clay-field__control:focus)
+        {
+            --_clay-state-glow: 1;
+            --_clay-state-grow-x: var(--_clay-growth);
+            --_clay-state-grow-y: var(--_clay-growth);
+            --_clay-state-press: 0.4;
+            --_clay-state-ring: max(0.15em, 2px);
+
+            // The ring takes over: two lines side by side would only be noise.
+            --_clay-edge: transparent;
+        }
+        &:has(> .clay-field__control:disabled)
+        {
+            --_clay-state-press: 0.35;
+
+            cursor: not-allowed;
+            filter: saturate(0.25);
+            opacity: 0.6;
+        }
+
+        // Whatever sits beside the control: icons, units, small buttons…
+        & > :not(.clay-field__control)
+        {
+            flex: none;
+        }
+    }
+
+    .clay-field__control
+    {
+        appearance: none;
+        background: transparent;
+        border: none;
+        box-sizing: border-box;
+        color: inherit;
+        flex: 1 1 auto;
+        font: inherit;
+        margin: 0;
+        min-width: 0;
+        outline: none;
+        padding: var(--clay-field-spacing-y) 0;
+        width: 100%;
+
+        &::placeholder
+        {
+            color: var(--clay-color-muted);
+            opacity: 1;
+        }
+        &:disabled
+        {
+            cursor: inherit;
+        }
+
+        // The browser paints a box of its own over the well, and its ink too: keep
+        //  the first to the glyphs, then cover it with ours.
+        &:autofill
+        {
+            background-clip: text;
+            -webkit-text-fill-color: var(--clay-field-ink, var(--clay-color-text));
+        }
+    }
+
+    .clay-field--textarea
+    {
+        & > .clay-field__well
+        {
+            // The corner where the resize grip lives stays sharp, so the grip sits in
+            //  it instead of floating inside a round one.
+            border-end-end-radius: 0.35em;
+            padding-inline-end: 0.2em;
+        }
+        & .clay-field__control
+        {
+            // It grows with its text, where the browser knows how to.
+            field-sizing: content;
+            margin-block-end: 0.2em;
+            max-height: 20lh;
+            min-height: calc(2lh + 2 * var(--clay-field-spacing-y));
+            resize: vertical;
+        }
+    }
+
+    .clay-field__error,
+    .clay-field__hint
+    {
+        font-size: 0.875em;
+        line-height: 1.4;
+        margin: 0;
+        padding-inline: calc(var(--clay-field-spacing-x) / 0.875);
+
+        &:not(:empty)
+        {
+            margin-block-start: 0.35em;
+        }
+    }
+    .clay-field__error
+    {
+        color: var(--_clay-message);
+        font-weight: bold;
+    }
+    .clay-field__hint
+    {
+        color: var(--clay-color-muted);
+    }
+
+    @media (forced-colors: active)
+    {
+        .clay-field__well
+        {
+            border: 0.0625em solid ButtonBorder;
+            outline-color: Highlight;
+
+            &::before
+            {
+                content: none;
+            }
+            &:has(> .clay-field__control#{$_invalid})
+            {
+                border-style: dashed;
+            }
+            &:has(> .clay-field__control:disabled)
+            {
+                border-color: GrayText;
+                filter: none;
+                opacity: 1;
+            }
+        }
+        .clay-field__control::placeholder
+        {
+            color: GrayText;
+        }
+    }
+}

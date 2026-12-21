@@ -1,4 +1,118 @@
-@function clay-outline($color: #000000, $opacity: 1, $width: 0)
+@use "sass:color";
+@use "sass:list";
+@use "sass:math";
+@use "sass:meta";
+@use "sass:string";
+
+/// A damped spring let go from 0 towards 1, as `<duration> linear(…)`.
+///
+/// The duration isn't a parameter: it's when the spring has settled. Unlike a
+///  "back" Bézier, a spring at rest never starts by going the wrong way.
+///
+/// @param {Number} $damping - 1 doesn't bounce at all, 0.5 is lively.
+/// @param {Number} $frequency - How stiff it is, in rad/s.
+@function spring($damping, $frequency, $precision: 0.005, $steps: 24)
 {
-    @return 0 0 0 $width rgba(from $color r g b / $opacity);
+    @if (($damping <= 0) or ($damping >= 1))
+    {
+        @error "The damping of a spring must be between 0 and 1, both excluded: got `#{$damping}`.";
+    }
+
+    $decay: $damping * $frequency;
+    $sine: math.sqrt(1 - $damping * $damping);
+    $omega: $frequency * $sine;
+    $duration: math.div(-1 * math.log($precision * $sine), $decay);
+
+    $points: 0;
+    @for $i from 1 to $steps
+    {
+        $time: math.div($duration * $i, $steps);
+        $envelope: math.pow(math.$e, -1 * $decay * $time);
+        $position: 1 - $envelope * (math.cos($omega * $time) + math.div($decay, $omega) * math.sin($omega * $time));
+
+        $points: list.append($points, math.div(math.round($position * 1000), 1000), $separator: comma);
+    }
+
+    @return string.unquote("#{math.round($duration * 1000)}ms linear(#{$points}, 1)");
+}
+
+/// A number which goes from `$day` to `$night` together with the theme.
+@function by-theme($day, $night)
+{
+    @if ($day == 0)
+    {
+        @return calc(#{$night} * var(--clay-theme-night));
+    }
+
+    @return calc(#{$day} + #{$night - $day} * var(--clay-theme-night));
+}
+
+/// An offset along the light: positive goes away from the lamp, into the shade.
+@function along-light($x, $y: $x)
+{
+    @return calc(var(--_clay-light-x) * #{$x}) calc(var(--_clay-light-y) * #{$y});
+}
+
+/// The product of some CSS numbers, `var()` and `calc()` included.
+@function product($first, $others...)
+{
+    $result: "#{$first}";
+    @each $other in $others
+    {
+        @if ($other != 1) { $result: "#{$result} * #{$other}"; }
+    }
+
+    @return string.unquote("calc(#{$result})");
+}
+
+/// A color with its own alpha multiplied by some CSS numbers.
+@function fade($color, $alphas...)
+{
+    // LightningCSS (hence Vite) resolves a literal and leaves `alpha` behind, which
+    //  is invalid: don't give it the chance, or the whole declaration goes away.
+    @if (meta.type-of($color) == "color")
+    {
+        $channels: color.channel($color, "red", $space: rgb)
+                   color.channel($color, "green", $space: rgb)
+                   color.channel($color, "blue", $space: rgb);
+
+        @return string.unquote("rgb(#{$channels} / #{product(color.alpha($color), $alphas...)})");
+    }
+
+    @return rgb(from #{$color} r g b / #{product(alpha, $alphas...)});
+}
+
+/// The three shadows of something which rests on a surface, or floats over it.
+@function raised($color: var(--clay-color-shadow), $amount: 1)
+{
+    $depth: var(--_clay-state-depth);
+
+    @return along-light(0.05em, 0.06em) 0.1em 0 fade($color, by-theme(0.35, 0.5), $amount),
+            along-light(product($depth, 0.25em)) product($depth, 0.5em) product($depth, -0.1em)
+                fade($color, by-theme(0.24, 0.44), $amount),
+            along-light(product($depth, 0.7em)) product($depth, 1.2em) product($depth, -0.4em)
+                fade($color, by-theme(0.24, 0.49), $amount);
+}
+
+/// The shadows of a hole: the near wall in the shade, the far one lit, and the
+///  far lip outside of it catching the light.
+@function sunk($color: var(--clay-color-shadow), $amount: 1)
+{
+    @return inset 0 0 0 0.05em fade(#FFFFFF, by-theme(0, 0.13), $amount),
+            inset 0 0 0.12em fade($color, 0.35, $amount),
+            inset along-light(0.2em) 0.4em fade($color, by-theme(0.34, 0.69), $amount),
+            inset along-light(-0.12em) 0.3em fade(#FFFFFF, by-theme(0.9, 0.06), $amount),
+            along-light(0.07em) 0.03em fade(#FFFFFF, by-theme(0.9, 0.12), $amount);
+}
+
+/// A color derived from another one, with its hue: `$chroma` multiplies its chroma.
+///
+/// It's written in OKLab and not in OKLCH, where a pale color loses its hue: under
+///  a chroma of 0.02 Chromium calls it `none`, which is 0, which is red. The shade
+///  of a very light blue would be pink.
+@function tint($color, $lightness: l, $chroma: 1)
+{
+    @if ($chroma == 1) { @return oklab(from #{$color} #{$lightness} a b); }
+
+    @return oklab(from #{$color} #{$lightness} calc(a * #{$chroma}) calc(b * #{$chroma}));
 }

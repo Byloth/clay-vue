@@ -4,15 +4,13 @@
     "composite": true,
     "noEmit": true,
     "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
   "include": [
     "../vite.config.*",
-    "../vite.*.config.*",
     "../vitest.config.*",
-    "../tests/**/*",
-    "../cypress.config.*",
-    "../nightwatch.conf.*",
-    "../playwright.config.*"
-  ]
+    "../tests/**/*"
+  ],
+  "exclude": ["../tests/browser/fixture.ts"]
 }

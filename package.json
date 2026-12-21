@@ -1,15 +1,17 @@
 {
   "name": "@byloth/clay-vue",
   "version": "0.1.0-dev.1",
-  "description": "Fluffy, friendly & 3D: reusable Vue components based on the Claymorphism UI design style. 🪔",
+  "description": "Chubby, soft & tactile: a Claymorphism design system for HTML, custom elements and Vue. 🪔",
   "keywords": [
-    "Vue.js",
-    "Components",
-    "Claymorphism",
-    "JavaScript",
-    "TypeScript",
-    "Collection",
-    "Library"
+    "claymorphism",
+    "design-system",
+    "ui",
+    "components",
+    "css",
+    "scss",
+    "web-components",
+    "custom-elements",
+    "vue"
   ],
   "homepage": "https://github.com/Byloth/clay-vue#readme",
   "repository": {
@@ -28,79 +30,73 @@
   "type": "module",
   "files": [
     "dist",
-    "src"
+    "src/assets/scss"
   ],
-  "main": "dist/clay-vue.umd.cjs",
-  "module": "dist/clay-vue.js",
+  "main": "dist/index.js",
   "unpkg": "dist/clay-vue.global.js",
   "jsdelivr": "dist/clay-vue.global.js",
+  "types": "dist/types/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./src/index.ts",
-        "default": "./dist/clay-vue.js"
-      },
-      "require": {
-        "types": "./src/index.ts",
-        "default": "./dist/clay-vue.umd.cjs"
-      }
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./elements": {
+      "types": "./dist/types/elements.d.ts",
+      "default": "./dist/elements.js"
     },
     "./vue": {
-      "import": {
-        "types": "./src/vue.ts",
-        "default": "./dist/clay-vue.vue.js"
-      },
-      "require": {
-        "types": "./src/vue.ts",
-        "default": "./dist/clay-vue.vue.cjs"
-      }
+      "types": "./dist/types/vue.d.ts",
+      "default": "./dist/vue.js"
     },
     "./style.css": "./dist/clay-vue.css",
-    "./scss": {
-      "sass": "./src/assets/scss/_index.scss",
-      "default": "./src/assets/scss/_index.scss"
-    },
+    "./scss": "./src/assets/scss/_index.scss",
+    "./scss/mixins": "./src/assets/scss/_mixins.scss",
     "./package.json": "./package.json"
   },
-  "types": "src/index.ts",
   "sideEffects": [
     "**/*.css",
     "**/*.scss",
     "./src/index.ts",
-    "./dist/clay-vue.js",
-    "./dist/clay-vue.umd.cjs",
+    "./dist/index.js",
     "./dist/clay-vue.global.js"
   ],
   "scripts": {
     "dev": "storybook dev --port 6006 --no-open",
     "build": "pnpm build:core && pnpm build:storybook",
-    "build:core": "vite build && vite build --config vite.vue.config.ts",
+    "build:core": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && pnpm build:css && pnpm build:js && pnpm build:types",
+    "build:css": "sass --no-source-map --style compressed src/assets/scss/main.scss dist/clay-vue.css",
+    "build:js": "vite build && vite build --mode global",
+    "build:types": "vue-tsc --project tsconfig/build.json",
     "build:storybook": "storybook build --output-dir .storybook/dist",
     "ci": "pnpm install --frozen-lockfile",
-    "preview": "vite preview",
     "lint": "eslint .",
     "test": "pnpm build:core && vitest run",
     "typecheck": "vue-tsc --build --force --noEmit",
     "prepare": "husky",
     "prepack": "pnpm build:core"
   },
-  "dependencies": {
-    "@vueuse/core": "^14.3.0"
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@byloth/eslint-config-nuxt": "^4.0.2",
-    "@chromatic-com/storybook": "^5.2.1",
     "@eslint/compat": "^2.1.0",
     "@fortawesome/fontawesome-free": "^7.3.0",
     "@storybook/addon-a11y": "^10.4.6",
     "@storybook/addon-docs": "^10.4.6",
-    "@storybook/addon-vitest": "^10.4.6",
     "@storybook/vue3-vite": "^10.4.6",
     "@types/node": "^24.13.2",
     "@vitejs/plugin-vue": "^6.0.7",
     "eslint": "^10.6.0",
     "eslint-plugin-storybook": "^10.4.6",
     "husky": "^9.1.7",
+    "playwright-core": "^1.61.0",
     "publint": "^0.3.21",
     "sass": "^1.101.0",
     "storybook": "^10.4.6",
@@ -109,5 +105,6 @@
     "vitest": "^4.1.10",
     "vue": "^3.5.39",
     "vue-tsc": "^3.3.6"
-  }
+  },
+  "packageManager": "pnpm@10.34.10"
 }

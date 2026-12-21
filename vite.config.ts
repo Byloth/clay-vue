@@ -3,28 +3,38 @@ import { defineConfig } from "vite";
 
 import Vue from "@vitejs/plugin-vue";
 
-export default defineConfig({
-  define: { "process.env.NODE_ENV": JSON.stringify("production") },
-  build: {
-    lib: {
-      entry: fileURLToPath(new URL("./src/index.ts", import.meta.url)),
-      name: "ClayVue",
-      formats: ["es", "umd", "iife"],
-      fileName: (format) =>
-      {
-        if (format === "umd") { return "clay-vue.umd.cjs"; }
-        if (format === "iife") { return "clay-vue.global.js"; }
+const _source = (path: string): string => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
-        return "clay-vue.js";
-      }
-    },
-    rollupOptions: {
-      output: { exports: "named" }
-    },
-    sourcemap: true
+// Two outputs out of the same sources:
+//  - `vite build`: ES modules, one per entry. Shared code stays shared, so a
+//     page loading both the elements and the Vue adapter gets it once.
+//  - `vite build --mode global`: a single file for a `<script>` tag.
+//
+// The stylesheet isn't Vite's business: Sass builds it straight from `main.scss`.
+export default defineConfig(({ mode }) => ({
+  build: {
+    copyPublicDir: false,
+    emptyOutDir: false,
+    lib: (mode === "global") ?
+      {
+        entry: _source("index.ts"),
+        name: "ClayVue",
+        formats: ["iife"],
+        fileName: () => "clay-vue.global.js"
+
+      } :
+      {
+        entry: {
+          "index": _source("index.ts"),
+          "elements": _source("elements.ts"),
+          "vue": _source("vue.ts")
+        },
+        formats: ["es"]
+      },
+    rollupOptions: { external: ["vue"] }
   },
   plugins: [Vue()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) }
   }
-});
+}));
