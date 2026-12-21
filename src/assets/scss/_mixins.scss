@@ -1,70 +1,300 @@
-@mixin clay-shadow-elevation($color: #000000, $intensity: 1, $outline: null)
-{
-    @if $outline != null
-    {
-        box-shadow: $outline, 0 #{0.5em * $intensity} #{1em * $intensity} #{-0.5em * $intensity} rgba(from $color r g b / 0.75);
-    }
-    @else
-    {
-        box-shadow: 0 #{0.5em * $intensity} #{1em * $intensity} #{-0.5em * $intensity} rgba(from $color r g b / 0.75);
-    }
-}
+@use "sass:map";
 
-@mixin clay-shadow-puff($color: #000000, $intensity: 1)
-{
-    box-shadow: inset 0 #{-0.125em * $intensity} #{0.25em * $intensity} 0 rgba(from $color r g b / 0.25),
-                inset 0 #{0.5em * $intensity} #{1em * $intensity} 0 rgba(from #FFFFFF r g b / 0.25),
-                inset 0 #{-0.5em * $intensity} #{1em * $intensity} 0 rgba(from $color r g b / 0.25);
-}
+@use "./functions" as fn;
+@use "./properties";
 
-// The unit vector pointing AWAY from the lamp, in screen space: every shadow
-//  and highlight of a component is an offset along (or against) it.
+@forward "./functions" show spring;
+@forward "./theme" show clay-theme;
+
+// How much of a lamp a color is: grays never emit light, colors do.
+$_lamp: "clamp(0, (c - 0.03) * 20, 1)";
+// 1 on a fill as bright as the lamp can make it, less and less on a dark one.
+$_bright: "clamp(0, (l - 0.4) * 5, 1)";
+
+$_known: map.merge(properties.$inputs, properties.$derived);
+
+/// From the angle of the lamp to what shadows and gradients are drawn with.
+///
+/// `light-x` and `light-y` are the unit vector pointing AWAY from the lamp, in
+///  screen space: every shadow and highlight is an offset along (or against)
+///  it. `light-sweep` is the same direction, the way a gradient wants it.
 @mixin clay-light
 {
-    --_clay-lx: calc(-1 * cos(var(--clay-light-angle)));
-    --_clay-ly: sin(var(--clay-light-angle));
+    --_clay-light-x: calc(-1 * cos(var(--clay-light-angle)));
+    --_clay-light-y: sin(var(--clay-light-angle));
+    --_clay-light-sweep: calc(270deg - var(--clay-light-angle));
 }
 
-// The animated inputs inherit (pseudo-elements need them), so every component
-//  starts from its own resting values instead of whatever an ancestor is doing.
-@mixin clay-rest
-{
-    --clay-state-grow-x: 0px;
-    --clay-state-grow-y: 0px;
-    --clay-state-lift: 0px;
-    --clay-state-ring: 0px;
-    --clay-state-depth: 1;
-    --clay-state-glow: 0;
-    --clay-state-press: 0;
-    --clay-state-scale-x: 1;
-    --clay-state-scale-y: 1;
-}
-
-// From a tone to everything painted with it: the resting fill, the awake fill,
-//  the ink that reads on it, the shadow it casts and its focus ring.
-//
-// `$lamp`: 1 for a colored object (it dims at night and lights up when
-//  touched), 0 for a neutral one (it never emits).
-//
-// These are derived on the element on purpose: declared in `:root` they would
-//  be substituted there, and overriding a token on a wrapper (or a state)
-//  would never re-evaluate them.
-@mixin clay-paint($tone, $lamp: 1)
+/// From a tone to everything painted with it.
+///
+/// These are derived on the element on purpose: declared in `:root` they would
+///  be substituted there, and overriding a token on a wrapper (or moving a
+///  state) would never compute them again.
+@mixin clay-paint($tone)
 {
     --_clay-tone: #{$tone};
-    --_clay-lamp: #{$lamp};
 
-    --_clay-off-raw: oklch(from var(--_clay-tone) calc(l - var(--clay-theme-dim) * var(--_clay-lamp)) calc(c * (1 - 0.2 * var(--clay-theme-emit) * var(--_clay-lamp))) h);
-    --_clay-on-raw: oklch(from var(--_clay-tone) calc(l - (var(--clay-theme-dim) - var(--clay-theme-lit)) * var(--_clay-lamp) + var(--clay-theme-wake) * (1 - var(--_clay-lamp))) c h);
+    --_clay-lit: calc(var(--_clay-state-glow) * var(--clay-theme-night));
+    --_clay-raised: calc(1 - var(--_clay-state-press));
 
-    // The guard nudges a fill out of the band where neither ink reaches 4.5:1.
-    --_clay-off: oklch(from var(--_clay-off-raw) calc(var(--clay-contrast-threshold) + sign(l - var(--clay-contrast-threshold) + 0.00001) * max(abs(l - var(--clay-contrast-threshold)), var(--clay-contrast-guard))) c h);
-    --_clay-on: oklch(from var(--_clay-on-raw) calc(var(--clay-contrast-threshold) + sign(l - var(--clay-contrast-threshold) + 0.00001) * max(abs(l - var(--clay-contrast-threshold)), var(--clay-contrast-guard))) c h);
+    // Asleep and awake. At night an object is off: it loses a *share* of its
+    //  light (a navy one doesn't end up black), and yellows darken toward amber
+    //  as painters do, not toward olive.
+    --_clay-off: oklch(from var(--_clay-tone)
+                       calc(l * (1 - var(--clay-theme-dim) * max(#{$_lamp}, #{$_bright})))
+                       calc(c * (1 - 0.2 * var(--clay-theme-dim)))
+                       calc(h - 40 * var(--clay-theme-dim) * pow(max(0, cos((h - 95) * 1deg)), 8)) / 1);
+    --_clay-on: oklch(from var(--_clay-tone) calc(l + #{fn.by-theme(0, 0.05)} * (1 - #{$_lamp})) c h / 1);
 
-    --_clay-fill: color-mix(in oklch, var(--_clay-off), var(--_clay-on) calc(var(--clay-state-glow) * 100%));
-    --_clay-ink: oklch(from var(--_clay-fill) clamp(calc(0.26 - 0.12 * var(--clay-prefers-contrast)), (var(--clay-contrast-threshold) - l) * 1000, 1) calc(clamp(0, (l - var(--clay-contrast-threshold)) * 1000, 1) * c * 0.6 * (1 - var(--clay-prefers-contrast))) h);
-    --_clay-shade: oklch(from var(--_clay-fill) calc(l - 0.32) calc(c + 0.02) h);
-    --_clay-shadow: color-mix(in oklch, var(--_clay-shade), #000000 calc(var(--clay-theme-emit) * 100%));
-    --_clay-halo: calc(var(--clay-state-glow) * var(--clay-theme-emit) * var(--_clay-lamp));
+    --_clay-fill: color-mix(in oklch, var(--_clay-off), var(--_clay-on) calc(var(--_clay-state-glow) * 100%));
+
+    // The ink picks itself on the *luminance* of the fill, which is what contrast
+    //  is made of: white on a dark one, on the others the fill itself, scaled down
+    //  until it reads. The fill is never touched: your color stays your color.
+    --_clay-ink: #{_ink()};
+
+    // Gloss is a share of the light an object gives back: dark clay gives less, and
+    //  the least of all goes where white on it is just readable.
+    --_clay-gloss: color(from var(--_clay-fill) xyz-d65 0.9505 1 1.089 /
+                         calc(var(--clay-theme-gloss) * clamp(0.12, max((0.16 - y) * 3, (y - 0.17) * 5), 1)));
+
+    // Its own shade is deeper and more saturated: some light bleeds through clay.
+    --_clay-shade: oklch(from var(--_clay-fill) calc(l * 0.52) calc(c * #{fn.by-theme(1.05, 0.65)}) h);
+    --_clay-deep: oklch(from var(--_clay-fill) calc(l * 0.42) calc(c * 0.9) h);
+
+    // The light it emits, once lit at night: none at all if it's a gray one.
+    --_clay-glow: oklch(from var(--_clay-on) calc(l * #{$_lamp}) calc(c * #{$_lamp}) h);
+    --_clay-rind: oklch(from var(--_clay-on) calc(l - 0.1) calc(c + 0.03) h / #{$_lamp});
+
+    // What it leaves around itself: a shadow, always darker than any ground it can
+    //  land on. When the object lights up, the shadow turns into its light.
+    --_clay-cast: color-mix(in oklab,
+                            oklch(from var(--_clay-fill) #{fn.by-theme(0.35, 0)}
+                                       calc(min(c, 0.15) * #{fn.by-theme(1, 0)}) h),
+                            var(--_clay-glow) calc(var(--_clay-lit) * 100%));
+
+    // A hole is made of what it's dug in; at night whatever sinks lights it up.
+    --_clay-wall: color-mix(in oklab,
+                            color-mix(in oklab,
+                                      oklch(from var(--clay-color-beneath) calc(l * 0.52) calc(c + 0.03) h),
+                                      var(--_clay-deep) 45%),
+                            oklch(from var(--_clay-glow) calc(l * 0.6) c h) calc(var(--clay-theme-night) * 100%));
+    --_clay-ridge: oklch(from var(--clay-color-beneath) min(1, l + 0.1) c h);
+
     --_clay-ring: oklch(from var(--_clay-tone) var(--clay-theme-ring) 0.19 calc(h + 180));
+}
+
+@function _ink()
+{
+    // White reaches 4.5:1 below this luminance, black above it. An object that
+    //  emits light ends up brighter than its fill, so it gets there earlier.
+    $white: "clamp(0, (0.18 - 0.01 * var(--_clay-lit) - y) * 100000, 1)";
+    $scale: "clamp(0, ((y + 0.05) / 4.9 - 0.05) / max(y, 0.0001), 0.035) * (1 - var(--clay-prefers-contrast))";
+
+    $ink: color(from var(--_clay-fill) xyz-d65
+                calc(#{$white} * 0.9505 + (1 - #{$white}) * x * #{$scale})
+                calc(#{$white} * 1 + (1 - #{$white}) * y * #{$scale})
+                calc(#{$white} * 1.089 + (1 - #{$white}) * z * #{$scale}));
+
+    // On a nearly neutral fill that would be just gray: keep its hint of color.
+    @return oklch(from #{$ink} l max(c, min(c * 8, 0.03)) h);
+}
+
+/// For the pseudo-elements and the inner parts of a component: its inputs don't
+///  inherit by themselves, so each part asks for those it's drawn with.
+@mixin clay-part($names...)
+{
+    @each $name in $names
+    {
+        @if not map.has-key($_known, $name)
+        {
+            @error "There's no such input as `#{$name}`. Expected one of: #{map.keys($_known)}.";
+        }
+
+        --_clay-#{$name}: inherit;
+    }
+}
+
+/// How a component goes from a state to another.
+@mixin clay-motion
+{
+    // Once pressed it follows the finger, let go it springs back on its own.
+    --_clay-spring: var(--clay-spring-release);
+    --_clay-fade: 0.18s ease-out;
+
+    // It pops up tall first and gets wide right after: that's what jelly does.
+    --_clay-lag: 0.045s;
+
+    transition: --_clay-state-sink var(--_clay-spring),
+                --_clay-state-lift var(--_clay-spring),
+                --_clay-state-depth var(--_clay-spring),
+                --_clay-state-grow-y var(--_clay-spring),
+                --_clay-state-scale-y var(--_clay-spring),
+                --_clay-state-grow-x var(--_clay-spring) var(--_clay-lag),
+                --_clay-state-scale-x var(--_clay-spring) var(--_clay-lag),
+                --_clay-state-press var(--_clay-fade),
+                --_clay-state-glow var(--_clay-fade),
+                --_clay-state-ring var(--_clay-fade),
+                --_clay-pointer-x 0.12s ease-out,
+                --_clay-pointer-y 0.12s ease-out,
+                --_clay-pointer-presence 0.2s ease-out;
+}
+
+/// Under the pointer or focused: it comes toward you and, at night, lights up.
+@mixin clay-awake
+{
+    --_clay-state-grow-x: var(--_clay-growth);
+    --_clay-state-grow-y: var(--_clay-growth);
+    --_clay-state-lift: calc(0.07em * var(--clay-prefers-motion));
+    --_clay-state-depth: 2.4;
+    --_clay-state-glow: 1;
+    --_clay-state-scale-x: calc(1 + 0.05 * var(--clay-prefers-motion));
+    --_clay-state-scale-y: calc(1 + 0.05 * var(--clay-prefers-motion));
+}
+
+/// Pushed into the surface. The mouth of the hole is the footprint at rest, so
+///  nothing grows out of it: only the top edge travels down, and uncovers a wall.
+@mixin clay-pressed
+{
+    --_clay-state-grow-x: 0px;
+    --_clay-state-grow-y: 0px;
+    --_clay-state-lift: 0px;
+    --_clay-state-sink: var(--_clay-travel);
+    --_clay-state-depth: 0;
+    --_clay-state-glow: 1;
+    --_clay-state-press: 1;
+    --_clay-state-scale-x: calc(1 + 0.02 * var(--clay-prefers-motion));
+    --_clay-state-scale-y: calc(1 - 0.07 * var(--clay-prefers-motion));
+}
+
+/// Both layers of a body: growing them by a fixed amount squashes a 40px and a
+///  400px button by the same few pixels, while the element itself never changes
+///  *nor moves*. The target can't run away from under the pointer.
+@mixin clay-layer
+{
+    @include clay-part(state-grow-x, state-grow-y, state-lift, state-sink);
+
+    border-radius: inherit;
+    content: "";
+    corner-shape: inherit;
+    inset: calc(var(--_clay-state-sink) - var(--_clay-state-grow-y) - var(--_clay-state-lift))
+           calc(-1 * var(--_clay-state-grow-x))
+           calc(var(--_clay-state-lift) - var(--_clay-state-grow-y));
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+}
+
+/// The clay itself, with the hole it makes when pressed and what it casts.
+@mixin clay-body
+{
+    $press: var(--_clay-state-press);
+    $lit: var(--_clay-lit);
+    $sink: var(--_clay-state-sink);
+    $depth: var(--_clay-state-depth);
+
+    // By day a dome lit by the lamp. In a hole it's the other way around: the
+    //  side toward the lamp is the one in the shade.
+    $day: fn.product(var(--clay-theme-gloss), var(--_clay-raised), "(1 - #{$lit})");
+    $sunk: fn.product($press, fn.by-theme(1, 0));
+
+    // The wall is better lit when the lamp is in front of it, not above.
+    $gloom: calc((0.34 + 0.16 * (1 + var(--_clay-light-y))) * #{$press});
+
+    $spill: calc(1 - 0.35 * #{$press});
+
+    @include clay-part(state-depth, state-press, raised, lit, light-x, light-y, light-sweep);
+    @include clay-part(fill, deep, cast, rind, wall, ridge);
+
+    background:
+        // Lit from the inside, at night: brightest in the thick of it.
+        radial-gradient(ellipse 58% 80% at 50% calc(46% + 6% * #{$press}),
+                        #{fn.fade("oklch(from var(--_clay-rind) calc(l + 0.1 + clamp(0, (l - 0.48) * 0.6, 0.1)) c h / alpha)", 0.85, $lit)},
+                        transparent 78%),
+        linear-gradient(var(--_clay-light-sweep),
+                        oklch(from var(--_clay-fill) calc(l + 0.045 * #{$day} - 0.05 * #{$sunk}) c h),
+                        oklch(from var(--_clay-fill) calc(l - 0.035 * #{$day} + 0.02 * #{$sunk}) c h));
+
+    box-shadow:
+        // The hole: where it touches the wall, then the wall and its shade.
+        0 0 0.05em 0.012em #{fn.fade(var(--_clay-deep), 0.5, $sunk)},
+        0 calc(-0.45 * #{$sink}) 0.08em 0 #{fn.fade(var(--_clay-wall), $gloom)},
+        0 calc(0.06em - #{$sink}) 0.16em -0.02em #{fn.fade(var(--_clay-wall), $gloom)},
+
+        // The clay it displaced: a soft ridge all around, lit like the rest.
+        calc(var(--_clay-light-x) * -0.07em) calc(-1 * #{$sink} - var(--_clay-light-y) * 0.07em) 0.1em 0
+            #{fn.fade(var(--_clay-ridge), $press, fn.by-theme(0.95, 0.12))},
+        #{fn.along-light(0.07em)} 0.08em 0.01em #{fn.fade(var(--_clay-ridge), $press, fn.by-theme(0.95, 0.12))},
+
+        // Contact, lift and ambient: three shadows by day, three octaves of
+        //  bloom once lit, each twice as wide and about half as strong.
+        #{fn.along-light(fn.product(0.03em, "(1 - #{$lit})"))} calc(0.06em + 0.12em * #{$lit}) 0
+            #{fn.fade(var(--_clay-cast), "(0.42 * var(--_clay-raised) * (1 - #{$lit}) + 0.6 * #{$lit})")},
+        #{fn.along-light(fn.product($depth, 0.12em, "(1 - 0.8 * #{$lit})"))}
+            calc(0.1em + #{$depth} * 0.14em + 0.3em * #{$lit}) calc(#{$depth} * -0.05em * (1 - #{$lit}))
+            #{fn.fade(var(--_clay-cast), "(#{fn.by-theme(0.36, 0.5)} * var(--_clay-raised) * (1 - #{$lit}) + 0.4 * #{$lit} * #{$spill})")},
+        #{fn.along-light(fn.product($depth, 0.3em, "(1 - 0.65 * #{$lit})"))}
+            calc(#{$depth} * 0.7em + 0.4em * #{$lit}) calc(#{$depth} * -0.15em * (1 - #{$lit}))
+            #{fn.fade(var(--_clay-cast), "(#{fn.by-theme(0.28, 0.46)} * var(--_clay-raised) * (1 - #{$lit}) + 0.26 * #{$lit} * #{$spill})")};
+}
+
+/// What lies on the clay: the reflection of the lamp, a glint under the pointer,
+///  the puffy edges and, once pressed, the shadow of the wall.
+@mixin clay-sheen
+{
+    $press: var(--_clay-state-press);
+    $raised: var(--_clay-raised);
+    $lit: var(--_clay-lit);
+    $dim: "(1 - 0.5 * #{$lit})";
+
+    @include clay-part(state-press, pointer-x, pointer-y, pointer-presence, raised, lit, light-x, light-y);
+    @include clay-part(on, gloss, shade, deep, rind);
+
+    background:
+        radial-gradient(circle at calc(50% + var(--_clay-pointer-x) * 50%) calc(50% + var(--_clay-pointer-y) * 50%),
+                        #{fn.fade(var(--_clay-gloss), 0.34, var(--_clay-pointer-presence))}, transparent 65%),
+        radial-gradient(ellipse 78% 60% at calc(50% - var(--_clay-light-x) * 30%)
+                                           calc(50% - var(--_clay-light-y) * 46%),
+                        #{fn.fade(var(--_clay-gloss), 0.27, $raised, $dim)},
+                        #{fn.fade(var(--_clay-gloss), 0.08, $raised, $dim)} 45%, transparent 75%);
+
+    box-shadow:
+        // Rim light, and what bounces back from the ground on the far edge.
+        inset #{fn.along-light(0.035em)} 0.05em #{fn.fade(var(--_clay-gloss), 0.5, $raised, $dim)},
+        inset #{fn.along-light(-0.04em)} 0.05em
+            #{fn.fade(var(--_clay-on), 0.4, var(--clay-theme-gloss), $raised, "(1 - #{$lit})")},
+
+        // Toward the lamp: puffed up and lit, or in the shadow of the wall.
+        inset #{fn.along-light(calc(0.25em - 0.06em * #{$press}))} calc(0.5em - 0.26em * #{$press})
+            color-mix(in oklab, #{fn.fade(var(--_clay-gloss), 0.24, $dim)},
+                                #{fn.fade(var(--_clay-deep), fn.by-theme(0.5, 0.34))} calc(#{$press} * 100%)),
+        // Away from it: its own shade.
+        inset #{fn.along-light(-0.26em)} 0.48em -0.04em
+            #{fn.fade(var(--_clay-shade), 0.72, $raised, "(1 - 0.8 * #{$lit})")},
+        // All around: occlusion in the hole, color thickening once lit.
+        inset 0 0 calc(0.22em + 0.23em * #{$lit})
+            color-mix(in oklab, #{fn.fade(var(--_clay-deep), 0.36, $press)},
+                                #{fn.fade(var(--_clay-rind), 0.7)} calc(#{$lit} * 100%));
+}
+
+/// For the text on a body: it moves with the clay, and squashes a little too.
+@mixin clay-label
+{
+    @include clay-part(state-scale-x, state-scale-y, state-lift, state-sink);
+
+    scale: var(--_clay-state-scale-x) var(--_clay-state-scale-y);
+    translate: 0 calc(0.55 * var(--_clay-state-sink) - var(--_clay-state-lift));
+}
+
+/// The ring goes around the element and not around its body: when the latter
+///  sinks, the former stays on the mouth of the hole.
+@mixin clay-focus-ring($color: var(--_clay-ring))
+{
+    // A gap as light as the surface, or the ring would melt into the shadow and,
+    //  on a red button, into the button itself.
+    $gap: calc(var(--_clay-state-grow-x) + 0.6 * var(--_clay-state-ring));
+
+    box-shadow: 0 0 0 #{$gap} var(--clay-color-beneath);
+    outline: var(--_clay-state-ring) solid #{$color};
+    outline-offset: #{$gap};
 }

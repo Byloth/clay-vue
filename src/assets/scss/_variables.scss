@@ -1,44 +1,46 @@
 @use "sass:map";
+@use "sass:math";
 @use "sass:meta";
 @use "sass:string";
 
-/**
- * Colors
- */
+@use "./functions";
 
-$color-light: rgb(248, 248, 248) !default;
-$color-dark: rgb(51, 51, 51) !default;
+// What a consumer can configure at build time:
+//
+//  @use "@byloth/clay-vue/scss" with ($clay-shape: "pillow", $clay-color-primary: hotpink);
 
-$color-primary: rgb(87, 185, 255) !default;
+// -- Color --
 
-
-/**
- * Easing
- */
-
-$ease-duration: 333ms !default;
-$ease-function: cubic-bezier(0.68, -0.55, 0.27, 1.55) !default;
+$color-primary: #57B9FF !default;
 
 
-/**
- * Font
- */
+// -- Font --
+
 $font-family: string.unquote("'Baloo 2', Ubuntu, Roboto, Helvetica, Arial, sans-serif") !default;
 
 
-/**
- * Light
- */
+// -- Light --
 
 // Where the lamp is: 90deg lights the scene from above, counter-clockwise.
 $light-angle: 90deg !default;
 
 
-/**
- * Shape
- */
+// -- Motion --
+
+// Clay yields without bouncing and springs back with a bounce, so going down
+//  and coming up are two different springs. How long they last isn't chosen:
+//  it's the time they need to settle.
+$spring-press: (damping: 0.8, frequency: 42) !default;
+$spring-release: (damping: 0.5, frequency: 24) !default;
+
+
+// -- Shape --
 
 // A shape is the corner curve plus the radii of the main component families.
+//  Add your own to this map, or pass one straight to `$shape`.
+//
+// A radius in `em` next to `999px` is on purpose: a pill whose label wraps on
+//  three lines would otherwise inflate into a balloon.
 $shapes: (
     "capsule": (
         corner: round,
@@ -49,14 +51,14 @@ $shapes: (
     ),
     "pill": (
         corner: round,
-        button: 999px,
-        field: 999px,
+        button: min(999px, 1.75em),
+        field: min(999px, 1.75em),
         check: 50%,
         card: 2.25em
     ),
     "soft-pill": (
         corner: superellipse(1.4),
-        button: 999px,
+        button: min(999px, 1.75em),
         field: 1.4em,
         check: 0.55em,
         card: 2.25em
@@ -68,15 +70,33 @@ $shapes: (
         check: 0.5em,
         card: 2.25em
     )
-);
+) !default;
 
 // Either the name of a preset above or a map with the same five keys.
 $shape: "soft-pill" !default;
 
+
+// -- Checks --
+
+@if (meta.type-of($color-primary) != "color")
+{
+    @error "`$color-primary` must be a color: got `#{meta.inspect($color-primary)}`.";
+}
+@if ((meta.type-of($light-angle) != "number") or
+    math.is-unitless($light-angle) or
+    not math.compatible($light-angle, 1deg))
+{
+    @error "`$light-angle` must be an angle, such as `90deg`: got `#{meta.inspect($light-angle)}`.";
+}
+
+@function spring-value($spring)
+{
+    @return functions.spring(map.get($spring, damping), map.get($spring, frequency));
+}
 @function shape-value($key)
 {
     $preset: $shape;
-    @if meta.type-of($shape) != "map"
+    @if (meta.type-of($shape) != "map")
     {
         @if not map.has-key($shapes, $shape)
         {

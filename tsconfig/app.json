@@ -17,11 +17,9 @@
   },
   "include": [
     "../src/**/*",
-    "../src/**/*.json",
+    "../tests/browser/fixture.ts",
     "../src/**/*.vue",
 
-    "../.storybook/**/*",
-    "../.storybook/**/*.json",
-    "../.storybook/**/*.vue"
+    "../.storybook/*"
   ]
 }

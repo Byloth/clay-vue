@@ -1,0 +1,138 @@
+@use "../functions" as fn;
+@use "../layers";
+@use "../mixins";
+
+$_element: "clay-card, [data-clay='card']";
+
+@layer clay.theme
+{
+    // `--clay-card-tone`, `-ink`, `-bleed` and `-roundness` are optional: see
+    //  their fallbacks below.
+    :root
+    {
+        --clay-card-spacing-x: 1.5em;
+        --clay-card-spacing-y: 1.25em;
+
+        --clay-card-blur: 0.75em;
+        --clay-card-opacity: 0.72;
+    }
+}
+
+@layer clay.components
+{
+    :where(#{$_element})
+    {
+        display: block;
+    }
+
+    .clay-card,
+    :where(#{$_element})
+    {
+        --_clay-state-depth: 2;
+
+        @include mixins.clay-light;
+        @include mixins.clay-paint(var(--clay-card-tone, var(--clay-color-surface)));
+
+        // What the primary leaves on the inner edges: clay is a bit translucent.
+        $bleed: var(--clay-card-bleed, var(--clay-color-primary));
+        $raised: var(--_clay-raised);
+        $sheen: "oklch(from var(--_clay-fill) calc(l + 0.1) c h)";
+
+        // Whatever is pressed into the card is a hole in *this* clay.
+        --clay-color-beneath: var(--_clay-fill);
+
+        background-color: var(--_clay-fill);
+        border-radius: var(--clay-card-roundness, var(--clay-shape-card));
+        box-shadow: inset #{fn.along-light(0.06em)} 0.05em #{fn.fade($sheen, $raised)},
+                    inset #{fn.along-light(0.5em)} 1em #{fn.fade($sheen, fn.by-theme(1, 0.4), $raised)},
+                    inset #{fn.along-light(-0.05em)} 0.08em
+                        #{fn.fade(var(--clay-color-shadow), fn.by-theme(0.16, 0.4), $raised)},
+                    inset #{fn.along-light(-0.5em)} 1em #{fn.fade($bleed, fn.by-theme(0.3, 0.12), $raised)},
+                    inset 0 0 0.9em #{fn.fade($bleed, fn.by-theme(0.22, 0.06), $raised)},
+                    #{fn.sunk($amount: var(--_clay-state-press))},
+                    #{fn.raised($amount: $raised)};
+        box-sizing: border-box;
+        color: var(--clay-card-ink, var(--_clay-ink));
+        corner-shape: var(--clay-shape-corner);
+        isolation: isolate;
+        margin: 0;
+        overflow-wrap: break-word;
+        padding: var(--clay-card-spacing-y) var(--clay-card-spacing-x);
+        position: relative;
+
+        transition: --_clay-state-depth var(--clay-spring-release),
+                    --_clay-state-press 0.18s ease-out;
+    }
+
+    .clay-card--elevation-sunk,
+    :where(#{$_element}):where([elevation="sunk"])
+    {
+        --_clay-state-depth: 0;
+        --_clay-state-press: 1;
+        --_clay-tone: var(--clay-card-tone, var(--clay-color-well));
+    }
+    .clay-card--elevation-none,
+    :where(#{$_element}):where([elevation="none"])
+    {
+        --_clay-state-depth: 0.25;
+    }
+    .clay-card--elevation-low,
+    :where(#{$_element}):where([elevation="low"])
+    {
+        --_clay-state-depth: 1;
+    }
+    .clay-card--elevation-high,
+    :where(#{$_element}):where([elevation="high"])
+    {
+        --_clay-state-depth: 4;
+    }
+
+    .clay-card--glass,
+    :where(#{$_element}):where([glass])
+    {
+        background-color: transparent;
+
+        // On a layer of its own: a filter on the card itself would cut whatever is
+        //  inside off from the page, and glass on glass would stop being frosted.
+        &::before
+        {
+            @include mixins.clay-part(fill);
+
+            backdrop-filter: blur(var(--clay-card-blur)) saturate(1.8);
+            background-color: #{fn.fade(var(--_clay-fill), var(--clay-card-opacity))};
+            border-radius: inherit;
+            content: "";
+            corner-shape: inherit;
+            inset: 0;
+            pointer-events: none;
+            position: absolute;
+            z-index: -1;
+
+            @media (prefers-reduced-transparency: reduce), (prefers-contrast: more)
+            {
+                backdrop-filter: none;
+                background-color: var(--_clay-fill);
+            }
+        }
+    }
+
+    // Outlines and not borders: they take no room, so nothing moves.
+    @media (prefers-contrast: more)
+    {
+        .clay-card,
+        :where(#{$_element})
+        {
+            outline: 0.09em solid var(--_clay-ink);
+            outline-offset: -0.09em;
+        }
+    }
+    @media (forced-colors: active)
+    {
+        .clay-card,
+        :where(#{$_element})
+        {
+            outline: 0.0625em solid CanvasText;
+            outline-offset: -0.0625em;
+        }
+    }
+}

@@ -1,23 +1,70 @@
-// The animated inputs of the system.
-//
-// States never rewrite a `box-shadow`: they move these few numbers and every
-//  shadow, fill and ink is recomputed from them, so a springy easing can
-//  overshoot a length without ever distorting a shadow.
-//
-// `@property` rules are global and cannot live inside a cascade layer.
+@use "sass:list";
+@use "sass:map";
 
+// The numbers and the colors every component is computed from.
+//
+// States never rewrite a `box-shadow`: they move these few inputs and every
+//  shadow, fill and ink is recomputed from them, so a spring can overshoot a
+//  length without ever distorting a shadow.
+//
+// Being registered, they can be animated and are resolved only once: a fill is
+//  a plain color by the time ten shadows use it, not a formula to run ten times.
+//
+// Those of a component don't inherit, for two reasons: whatever is inside a
+//  component never picks up its state, and moving one of them doesn't restyle
+//  all the descendants. Its own parts ask for them (see `clay-part`).
+
+$inputs: (
+    "state-grow-x": ("<length>", 0px),
+    "state-grow-y": ("<length>", 0px),
+    "state-lift": ("<length>", 0px),
+    "state-sink": ("<length>", 0px),
+    "state-ring": ("<length>", 0px),
+    "state-depth": ("<number>", 1),
+    "state-glow": ("<number>", 0),
+    "state-press": ("<number>", 0),
+    "state-scale-x": ("<number>", 1),
+    "state-scale-y": ("<number>", 1),
+
+    "pointer-x": ("<number>", 0),
+    "pointer-y": ("<number>", 0),
+    "pointer-presence": ("<number>", 0)
+);
+$derived: (
+    "light-x": ("<number>", 0),
+    "light-y": ("<number>", 1),
+    "light-sweep": ("<angle>", 180deg),
+
+    "raised": ("<number>", 1),
+    "lit": ("<number>", 0),
+
+    "tone": ("<color>", transparent),
+    "off": ("<color>", transparent),
+    "on": ("<color>", transparent),
+    "fill": ("<color>", transparent),
+    "ink": ("<color>", transparent),
+    "gloss": ("<color>", transparent),
+    "shade": ("<color>", transparent),
+    "deep": ("<color>", transparent),
+    "cast": ("<color>", transparent),
+    "glow": ("<color>", transparent),
+    "rind": ("<color>", transparent),
+    "wall": ("<color>", transparent),
+    "ridge": ("<color>", transparent),
+    "ring": ("<color>", transparent)
+);
+
+// Where the lamp is, and whether it's day (0) or night (1): these two do
+//  inherit, a whole page lives under them.
 @property --clay-light-angle { syntax: "<angle>"; inherits: true; initial-value: 90deg; }
+@property --clay-theme-night { syntax: "<number>"; inherits: true; initial-value: 0; }
 
-@property --clay-state-grow-x { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --clay-state-grow-y { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --clay-state-lift { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --clay-state-ring { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --clay-state-depth { syntax: "<number>"; inherits: true; initial-value: 1; }
-@property --clay-state-glow { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --clay-state-press { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --clay-state-scale-x { syntax: "<number>"; inherits: true; initial-value: 1; }
-@property --clay-state-scale-y { syntax: "<number>"; inherits: true; initial-value: 1; }
-
-@property --clay-pointer-x { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --clay-pointer-y { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --clay-pointer-presence { syntax: "<number>"; inherits: true; initial-value: 0; }
+@each $name, $definition in map.merge($inputs, $derived)
+{
+    @property --_clay-#{$name}
+    {
+        syntax: "#{list.nth($definition, 1)}";
+        inherits: false;
+        initial-value: #{list.nth($definition, 2)};
+    }
+}

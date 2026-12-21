@@ -1,9 +1,11 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 
 import { publint } from "publint";
+import { compileString } from "sass";
 import { describe, expect, it } from "vitest";
 
 const _root = fileURLToPath(new URL("..", import.meta.url));
@@ -11,151 +13,137 @@ const _dist = join(_root, "dist");
 
 const _require = createRequire(import.meta.url);
 const _read = (filename: string): string => readFileSync(join(_dist, filename), "utf-8");
+const _import = (filename: string): Promise<Record<string, unknown>> =>
+    import(pathToFileURL(join(_dist, filename)).href);
 
-const _artifacts = [
-    "clay-vue.css",
-    "clay-vue.js",
-    "clay-vue.umd.cjs",
-    "clay-vue.global.js",
-    "clay-vue.vue.js",
-    "clay-vue.vue.cjs"
-];
-
-describe("dist artifacts", () =>
-{
-    for (const artifact of _artifacts)
-    {
-        it(`ships "${artifact}"`, () => expect(existsSync(join(_dist, artifact))).toBe(true));
-    }
-});
+const _compile = (source: string): string => compileString(source, { loadPaths: [join(_root, "src/assets")] }).css;
 
 describe("stylesheet", () =>
 {
-    it("declares all the cascade layers", () =>
-    {
-        const css = _read("clay-vue.css");
+    const css = _read("clay-vue.css");
 
-        for (const layer of ["clay.theme", "clay.base", "clay.components"])
-        {
-            expect(css).toContain(`@layer ${layer}`);
-        }
+    it("fixes the order of the layers before anything else", () =>
+    {
+        expect(css.replace(/^\uFEFF?(@charset [^;]+;)?/, ""))
+            .toMatch(/^@layer clay\.theme, ?clay\.base, ?clay\.components, ?clay\.templates;/);
     });
 
-    it("ships the global design tokens", () =>
+    it("dresses the stable components", () =>
     {
-        const css = _read("clay-vue.css");
-
-        const tokens = [
-            "--clay-color-primary",
-            "--clay-color-light",
-            "--clay-color-dark",
-            "--clay-ease-duration",
-            "--clay-light-angle",
-            "--clay-shape-corner",
-            "--clay-theme-emit"
-        ];
-
-        for (const token of tokens)
-        {
-            expect(css).toContain(token);
-        }
+        for (const name of ["clay-button", "clay-card", "clay-field"]) { expect(css).toContain(`.${name}`); }
     });
 
-    it("registers the animatable properties", () =>
+    it("never defines a custom property out of its namespace", () =>
     {
-        const css = _read("clay-vue.css");
+        const properties = [...css.matchAll(/(?<=[{;\s])(--[\w-]+)(?=\s*:)/g)].map(([name]) => name);
 
-        for (const property of ["--clay-light-angle", "--clay-state-glow", "--clay-pointer-presence"])
-        {
-            expect(css).toContain(`@property ${property}`);
-        }
+        expect(properties.length).toBeGreaterThan(50);
+        expect(properties.filter((name) => !(/^--_?clay-/.test(name)))).toEqual([]);
     });
 
-    it("ships the stable components only", () =>
+    it("never uses a custom property nobody defines", () =>
     {
-        const css = _read("clay-vue.css");
+        const defined = new Set([...css.matchAll(/(--[\w-]+)(?=\s*:)|(?<=@property )(--[\w-]+)/g)]
+            .map(([name]) => name));
+        const used = new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name));
 
+        expect([...used].filter((name) => !(defined.has(name)))).toEqual([]);
+    });
+
+    it("never leaks what only the documentation needs", () =>
+    {
+        for (const leak of ["googleapis", "fa-solid", "login-form"]) { expect(css).not.toContain(leak); }
+    });
+
+    it("weighs less than 9 KB, compressed", () => expect(gzipSync(css).length).toBeLessThan(9_000));
+});
+
+describe("Sass sources", () =>
+{
+    it("take a shape by name, and a primary", () =>
+    {
+        const css = _compile("@use 'scss' with ($clay-shape: 'pillow', $clay-color-primary: #FF69B4);");
+
+        expect(css).toContain("--clay-shape-button: 1.75em / 50%");
+        expect(css.toLowerCase()).toContain("--clay-color-primary: #ff69b4");
         expect(css).toContain(".clay-button");
-        expect(css).toContain(".clay-card");
-
-        expect(css).not.toContain(".clay-input");
-        expect(css).not.toContain(".clay-textarea");
     });
 
-    it("never leaks dev-only vendors", () =>
+    it("take a shape of your own", () =>
     {
-        const css = _read("clay-vue.css");
+        const css = _compile(`
+            @use "scss" with ($clay-shape: (corner: bevel, button: 1px, field: 2px, check: 3px, card: 4px));`);
 
-        expect(css).not.toContain("googleapis");
-        expect(css).not.toContain("fa-solid");
+        expect(css).toContain("--clay-shape-corner: bevel");
+    });
+
+    it("explain what's wrong", () =>
+    {
+        expect(() => _compile("@use 'scss' with ($clay-shape: 'cube');")).toThrow(/Unknown shape preset `cube`/);
+        expect(() => _compile("@use 'scss' with ($clay-light-angle: 90);")).toThrow(/must be an angle/);
+        expect(() => _compile("@use 'scss' with ($clay-shape: (corner: round));")).toThrow(/missing the `button` key/);
+    });
+
+    it("let you build something of your own with the same clay", () =>
+    {
+        const css = _compile(`
+            @use "scss/mixins";
+            .badge { @include mixins.clay-light; @include mixins.clay-paint(var(--clay-color-mint)); }`);
+
+        expect(css).toContain("--_clay-fill:");
+        expect(css).not.toContain(".clay-button");
     });
 });
 
-describe("package root (custom elements)", () =>
+describe("scripts", () =>
 {
-    it("is require-able (UMD)", () =>
+    it("can be loaded where there's no DOM, `require()` included", async () =>
     {
-        const bundle = _require(join(_dist, "clay-vue.umd.cjs"));
-
-        expect(bundle.ClayButtonElement).toBeTypeOf("function");
-        expect(bundle.ClayCardElement).toBeTypeOf("function");
-    });
-
-    it("is import-able (ESM)", async () =>
-    {
-        const bundle = await import(pathToFileURL(join(_dist, "clay-vue.js")).href);
-
-        expect(bundle.ClayButtonElement).toBeTypeOf("function");
-        expect(bundle.ClayCardElement).toBeTypeOf("function");
-    });
-
-    it("registers both tags in the CDN build", () =>
-    {
-        const bundle = _read("clay-vue.global.js");
-
-        expect(bundle).toContain("customElements.define");
-        expect(bundle).toContain("clay-button");
-        expect(bundle).toContain("clay-card");
-    });
-
-    it("never references `process.env`", () =>
-    {
-        for (const artifact of ["clay-vue.js", "clay-vue.umd.cjs", "clay-vue.global.js"])
+        for (const name of ["index", "elements", "vue"])
         {
-            expect(_read(artifact), `"${artifact}" leaks \`process.env\``).not.toContain("process.env");
+            const exports = Object.keys(await _import(`${name}.js`)).sort();
+
+            expect(exports.length, name).toBeGreaterThan(0);
+            expect(Object.keys(_require(join(_dist, `${name}.js`))).sort(), name).toEqual(exports);
+        }
+    });
+
+    it("do nothing until asked to, if they're only the elements", () =>
+    {
+        expect(_read("elements.js")).not.toMatch(/^\s*(defineClay|\w+)\(\);?$/m);
+    });
+
+    it("export what the documentation says", async () =>
+    {
+        expect(Object.keys(await _import("index.js")).sort())
+            .toEqual(["ClayButtonElement", "ClayCardElement", "defineClay", "enhance"]);
+        expect(Object.keys(await _import("vue.js")).sort())
+            .toEqual(["ClayButton", "ClayCard", "ClayInput", "ClayTextarea", "enhance"]);
+    });
+
+    it("never bundle Vue, nor `process`", () =>
+    {
+        for (const filename of readdirSync(_dist).filter((name) => name.endsWith(".js")))
+        {
+            expect(statSync(join(_dist, filename)).size, filename).toBeLessThan(12_000);
+            expect(_read(filename), filename).not.toContain("process.env");
+        }
+
+        expect(_read("vue.js")).toMatch(/from ?["']vue["']/);
+        for (const filename of ["index.js", "elements.js", "clay-vue.global.js"])
+        {
+            expect(_read(filename), filename).not.toMatch(/["']vue["']/);
         }
     });
 });
 
-describe("vue adapter", () =>
+describe("package.json", () =>
 {
-    it("keeps `vue` & `@vueuse/*` external", () =>
-    {
-        const bundle = _read("clay-vue.vue.js");
+    const pkg = JSON.parse(readFileSync(join(_root, "package.json"), "utf-8"));
 
-        expect(bundle).toMatch(/from ?["']vue["']/);
-        expect(bundle).toContain("@vueuse/core");
-
-        // A bundled Vue runtime would weigh two orders of magnitude more.
-        expect(statSync(join(_dist, "clay-vue.vue.js")).size).toBeLessThan(20_000);
-    });
-
-    it("exports the stable components", async () =>
-    {
-        const { ClayButton, ClayCard } = await import(pathToFileURL(join(_dist, "clay-vue.vue.js")).href);
-
-        expect(ClayButton).toBeTruthy();
-        expect(ClayCard).toBeTruthy();
-    });
-});
-
-describe("package.json contract", () =>
-{
     it("references only files that exist", () =>
     {
-        const pkg = JSON.parse(readFileSync(join(_root, "package.json"), "utf-8"));
-
-        const refs: string[] = [pkg.main, pkg.module, pkg.unpkg, pkg.jsdelivr, pkg.types];
+        const refs: string[] = [pkg.main, pkg.unpkg, pkg.jsdelivr, pkg.types];
         const walk = (node: unknown): void =>
         {
             if (typeof node === "string") { refs.push(node); }
@@ -164,17 +152,13 @@ describe("package.json contract", () =>
 
         walk(pkg.exports);
 
-        for (const ref of refs)
-        {
-            expect(existsSync(join(_root, ref)), `"${ref}" doesn't exist`).toBe(true);
-        }
+        for (const ref of refs) { expect(existsSync(join(_root, ref)), `"${ref}" doesn't exist`).toBe(true); }
     });
 
     it("passes publint", async () =>
     {
         const { messages } = await publint({ pkgDir: _root });
-        const errors = messages.filter((message) => message.type === "error");
 
-        expect(errors).toEqual([]);
+        expect(messages.filter(({ type }) => type !== "suggestion")).toEqual([]);
     });
 });
