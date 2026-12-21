@@ -84,6 +84,7 @@ tests/
 - **No hardcoded vertical offsets**: `along-light()`. No branches on the theme: `by-theme()`.
 - **Alpha goes through `fade()`.** It avoids a bug of LightningCSS that drops whole declarations. If something looks
   right in `dist/` but not in Storybook, suspect the minifier.
+- **Derived colors go through `tint()`**, never `oklch(from …)`: in there pale colors lose their hue and turn pink.
 - Everything is in `em`. Hex colors are uppercase. Classes are `.clay-block__element--modifier`.
 - Hover states go in `@media (hover: hover)`, or they stick after a tap.
 

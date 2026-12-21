@@ -203,7 +203,7 @@ $_tones: coral, sun, mint, lilac, rose, success, warning, danger, info;
         {
             &::before
             {
-                border: 0.09em solid var(--_clay-ink);
+                border: 0.09em solid currentColor;
             }
             &::after
             {

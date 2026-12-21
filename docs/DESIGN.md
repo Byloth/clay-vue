@@ -60,13 +60,16 @@ gray. Neutrals borrow its hue.
 gives different ratios depending on the hue. White on dark fills; on the others the fill itself, scaled down until it
 reads. The fill is never altered: your color stays your color.
 
+**Derived colors are written in OKLab**, with `tint()`. In OKLCH a pale color has no hue: under a chroma of 0.02 Chromium
+computes it as `none`, which counts as 0, which is red. The ink on a very light blue would come out brown, its shade pink.
+
 What's guaranteed, and tested on real pixels with gloss and shade included:
 
 - 4.5:1 for every named tone, day and night, at rest and pressed.
 - 3:1 for focus rings and field outlines, on every surface.
 
 For arbitrary colors, a sweep of 1,728 combinations (216 colors in 8 states) finds 96% of them above 4.5:1 *in their
-worst pixel*. The rest are mid-luminance colors in a hovered or pressed state: the lowest is 4.1:1.
+worst pixel*. The rest are mid-luminance colors, where gloss and shade get in the way: the lowest is 4.2:1.
 
 ## Making a component
 

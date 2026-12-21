@@ -14,7 +14,7 @@
 // A gray primary has no hue worth borrowing: its neutrals stay gray.
 @function _neutral($lightness, $chroma)
 {
-    @return oklch(from var(--clay-color-primary) #{$lightness} min(c, #{$chroma}) h);
+    @return fn.tint(var(--clay-color-primary), $lightness, fn.product("min(1, #{$chroma} / max(hypot(a, b), 0.0001))"));
 }
 
 /// Everything that depends on the primary and on the time of the day.
@@ -50,8 +50,10 @@
                                         (0.3 + 0.385 * var(--clay-prefers-contrast)) * var(--_clay-dusk)), 0.035)};
 
     // The outline of what is sunk: soft shades alone don't tell a field from the
-    //  page it's on. It has to reach 3:1 on ground, surface and well alike.
-    --clay-color-edge: #{_neutral(fn.by-theme(0.6, 0.62), 0.1)};
+    //  page it's on. It has to reach 3:1 on ground, surface and well alike, and
+    //  it's as strong as the text for those who ask for more contrast.
+    --clay-color-edge: #{_neutral(calc(0.6 - 0.33 * var(--clay-prefers-contrast) +
+                                       (0.02 + 0.66 * var(--clay-prefers-contrast)) * var(--clay-theme-night)), 0.1)};
 
     // What is dug in a surface is made of that surface: cards declare their own.
     --clay-color-beneath: var(--clay-color-ground);

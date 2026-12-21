@@ -36,7 +36,7 @@ $_element: "clay-card, [data-clay='card']";
         // What the primary leaves on the inner edges: clay is a bit translucent.
         $bleed: var(--clay-card-bleed, var(--clay-color-primary));
         $raised: var(--_clay-raised);
-        $sheen: "oklch(from var(--_clay-fill) calc(l + 0.1) c h)";
+        $sheen: fn.tint(var(--_clay-fill), calc(l + 0.1));
 
         // Whatever is pressed into the card is a hole in *this* clay.
         --clay-color-beneath: var(--_clay-fill);

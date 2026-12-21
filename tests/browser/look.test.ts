@@ -115,6 +115,45 @@ describe.skipIf(!(available))("contrast", () =>
     }
 });
 
+describe.skipIf(!(available))("pale colors", () =>
+{
+    it("keep their hue, instead of turning pink", async () =>
+    {
+        // All of them are cold: whatever comes out of them has more blue than red.
+        const colors = ["#FAFCFF", "#F0F8FF", "#F1F5F9", "#E7F2FB", "#9CA3AF"];
+        const page = await open(colors.map((color) => `
+            <div data-clay-theme="light" style="--clay-color-primary: ${color};">
+                <button class="clay-button" id="${color}">Button</button>
+                <div class="clay-card" id="card-${color}">Card</div>
+            </div>`).join(""));
+        await settle(page);
+
+        const warm = await page.evaluate(() =>
+        {
+            const brush = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+            const isWarm = (color: string): boolean =>
+            {
+                brush.fillStyle = color;
+                brush.fillRect(0, 0, 1, 1);
+                const [red, , blue] = brush.getImageData(0, 0, 1, 1).data;
+
+                return (red > blue);
+            };
+
+            return [...document.querySelectorAll(".clay-button, .clay-card")].flatMap((element) =>
+            {
+                const styles = getComputedStyle(element);
+
+                return ["ink", "fill", "deep", "cast", "wall"]
+                    .filter((name) => isWarm(styles.getPropertyValue(`--_clay-${name}`)))
+                    .map((name) => `${element.id} ${name}`);
+            });
+        });
+
+        expect(warm).toEqual([]);
+    });
+});
+
 describe.skipIf(!(available))("lighting up at night", () =>
 {
     it("never lets the label melt into the button on the way", async () =>
@@ -212,6 +251,44 @@ describe.skipIf(!(available))("outlines", () =>
             for (const [name, value] of contrasts) { expect(value, name).toBeGreaterThanOrEqual(3); }
             expect(contrasts.length).toBe(36);
         });
+
+        it(`are as strong as the text for those who want more contrast (${theme})`, async () =>
+        {
+            const page = await open(`
+                <body data-clay-theme="${theme}">
+                <button class="clay-button clay-button--neutral">Button</button>
+                <div class="clay-card">Card</div>
+                <p style="outline: 1px solid var(--clay-color-edge);">What fields are outlined with</p>`,
+            { contrast: "more" });
+
+            const lightness = await page.evaluate(() =>
+            {
+                const brush = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+                const [button, card, field] = ["button", ".clay-card", "p"].map((query) =>
+                    document.querySelector(query)!);
+
+                return [
+                    getComputedStyle(button, "::before").borderTopColor,
+                    getComputedStyle(card).outlineColor,
+                    getComputedStyle(field).outlineColor
+
+                ].map((color) =>
+                {
+                    brush.clearRect(0, 0, 1, 1);
+                    brush.fillStyle = color;
+                    brush.fillRect(0, 0, 1, 1);
+                    const [red, green, blue, alpha] = brush.getImageData(0, 0, 1, 1).data;
+
+                    return (alpha === 255) ? (red + green + blue) / 3 : NaN;
+                });
+            });
+
+            for (const value of lightness)
+            {
+                if (theme === "light") { expect(value).toBeLessThan(60); }
+                else { expect(value).toBeGreaterThan(220); }
+            }
+        });
     }
 });
 
@@ -235,7 +312,7 @@ describe.skipIf(!(available))("themes", () =>
                 <div data-clay-theme="dark"><div class="clay-card" id="b">B</div></div>`, { colorScheme: "dark" });
 
         const color = (id: string): Promise<string> => page.locator(id).evaluate((el) => getComputedStyle(el).color);
-        const lightness = async (id: string): Promise<number> => Number(/oklch\(([\d.]+)/.exec(await color(id))![1]);
+        const lightness = async (id: string): Promise<number> => Number(/oklab\(([\d.]+)/.exec(await color(id))![1]);
 
         expect(await _night(page, "#a")).toBe("0");
         expect(await _night(page, "#b")).toBe("1");

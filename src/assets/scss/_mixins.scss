@@ -6,8 +6,10 @@
 @forward "./functions" show spring;
 @forward "./theme" show clay-theme;
 
+// The chroma of a color seen in OKLab, never 0 so that it can divide: see `tint()`.
+$_chroma: "max(hypot(a, b), 0.0001)";
 // How much of a lamp a color is: grays never emit light, colors do.
-$_lamp: "clamp(0, (c - 0.03) * 20, 1)";
+$_lamp: "clamp(0, (#{$_chroma} - 0.03) * 20, 1)";
 // 1 on a fill as bright as the lamp can make it, less and less on a dark one.
 $_bright: "clamp(0, (l - 0.4) * 5, 1)";
 
@@ -40,13 +42,17 @@ $_known: map.merge(properties.$inputs, properties.$derived);
     // Asleep and awake. At night an object is off: it loses a *share* of its
     //  light (a navy one doesn't end up black), and yellows darken toward amber
     //  as painters do, not toward olive.
-    --_clay-off: oklch(from var(--_clay-tone)
-                       calc(l * (1 - var(--clay-theme-dim) * max(#{$_lamp}, #{$_bright})))
-                       calc(c * (1 - 0.2 * var(--clay-theme-dim)))
-                       calc(h - 40 * var(--clay-theme-dim) * pow(max(0, cos((h - 95) * 1deg)), 8)) / 1);
-    --_clay-on: oklch(from var(--_clay-tone) calc(l + #{fn.by-theme(0, 0.05)} * (1 - #{$_lamp})) c h / 1);
+    $yellow: "pow(max(0, (0.996 * b - 0.087 * a) / #{$_chroma}), 8)";
+    $turn: "calc(-40deg * var(--clay-theme-dim) * #{$yellow})";
+    $faded: "(1 - 0.2 * var(--clay-theme-dim))";
 
-    --_clay-fill: color-mix(in oklch, var(--_clay-off), var(--_clay-on) calc(var(--_clay-state-glow) * 100%));
+    --_clay-off: oklab(from var(--_clay-tone)
+                       calc(l * (1 - var(--clay-theme-dim) * max(#{$_lamp}, #{$_bright})))
+                       calc((a * cos(#{$turn}) - b * sin(#{$turn})) * #{$faded})
+                       calc((a * sin(#{$turn}) + b * cos(#{$turn})) * #{$faded}) / 1);
+    --_clay-on: oklab(from var(--_clay-tone) calc(l + #{fn.by-theme(0, 0.05)} * (1 - #{$_lamp})) a b / 1);
+
+    --_clay-fill: color-mix(in oklab, var(--_clay-off), var(--_clay-on) calc(var(--_clay-state-glow) * 100%));
 
     // The ink picks itself on the *luminance* of the fill, which is what contrast
     //  is made of: white on a dark one, on the others the fill itself, scaled down
@@ -59,28 +65,31 @@ $_known: map.merge(properties.$inputs, properties.$derived);
                          calc(var(--clay-theme-gloss) * clamp(0.12, max((0.16 - y) * 3, (y - 0.17) * 5), 1)));
 
     // Its own shade is deeper and more saturated: some light bleeds through clay.
-    --_clay-shade: oklch(from var(--_clay-fill) calc(l * 0.52) calc(c * #{fn.by-theme(1.05, 0.65)}) h);
-    --_clay-deep: oklch(from var(--_clay-fill) calc(l * 0.42) calc(c * 0.9) h);
+    --_clay-shade: #{fn.tint(var(--_clay-fill), calc(l * 0.52), fn.by-theme(1.05, 0.65))};
+    --_clay-deep: #{fn.tint(var(--_clay-fill), calc(l * 0.42), 0.9)};
 
     // The light it emits, once lit at night: none at all if it's a gray one.
-    --_clay-glow: oklch(from var(--_clay-on) calc(l * #{$_lamp}) calc(c * #{$_lamp}) h);
-    --_clay-rind: oklch(from var(--_clay-on) calc(l - 0.1) calc(c + 0.03) h / #{$_lamp});
+    --_clay-glow: #{fn.tint(var(--_clay-on), calc(l * #{$_lamp}), $_lamp)};
+    --_clay-rind: oklab(from var(--_clay-on) calc(l - 0.1)
+                        calc(a * (1 + 0.03 / #{$_chroma})) calc(b * (1 + 0.03 / #{$_chroma})) / #{$_lamp});
 
     // What it leaves around itself: a shadow, always darker than any ground it can
     //  land on. When the object lights up, the shadow turns into its light.
     --_clay-cast: color-mix(in oklab,
-                            oklch(from var(--_clay-fill) #{fn.by-theme(0.35, 0)}
-                                       calc(min(c, 0.15) * #{fn.by-theme(1, 0)}) h),
+                            #{fn.tint(var(--_clay-fill), fn.by-theme(0.35, 0),
+                                      fn.product("min(1, 0.15 / #{$_chroma})", fn.by-theme(1, 0)))},
                             var(--_clay-glow) calc(var(--_clay-lit) * 100%));
 
     // A hole is made of what it's dug in; at night whatever sinks lights it up.
     --_clay-wall: color-mix(in oklab,
                             color-mix(in oklab,
-                                      oklch(from var(--clay-color-beneath) calc(l * 0.52) calc(c + 0.03) h),
+                                      #{fn.tint(var(--clay-color-beneath), calc(l * 0.52),
+                                                fn.product("min(1 + 0.03 / #{$_chroma}, 8)"))},
                                       var(--_clay-deep) 45%),
-                            oklch(from var(--_clay-glow) calc(l * 0.6) c h) calc(var(--clay-theme-night) * 100%));
-    --_clay-ridge: oklch(from var(--clay-color-beneath) min(1, l + 0.1) c h);
+                            #{fn.tint(var(--_clay-glow), calc(l * 0.6))} calc(var(--clay-theme-night) * 100%));
+    --_clay-ridge: #{fn.tint(var(--clay-color-beneath), min(1, calc(l + 0.1)))};
 
+    // The opposite hue, always vivid: here a gray had better have any than none.
     --_clay-ring: oklch(from var(--_clay-tone) var(--clay-theme-ring) 0.19 calc(h + 180));
 }
 
@@ -97,7 +106,7 @@ $_known: map.merge(properties.$inputs, properties.$derived);
                 calc(#{$white} * 1.089 + (1 - #{$white}) * z * #{$scale}));
 
     // On a nearly neutral fill that would be just gray: keep its hint of color.
-    @return oklch(from #{$ink} l max(c, min(c * 8, 0.03)) h);
+    @return fn.tint($ink, l, fn.product("clamp(1, 0.03 / #{$_chroma}, 8)"));
 }
 
 /// For the pseudo-elements and the inner parts of a component: its inputs don't
@@ -209,11 +218,11 @@ $_known: map.merge(properties.$inputs, properties.$derived);
     background:
         // Lit from the inside, at night: brightest in the thick of it.
         radial-gradient(ellipse 58% 80% at 50% calc(46% + 6% * #{$press}),
-                        #{fn.fade("oklch(from var(--_clay-rind) calc(l + 0.1 + clamp(0, (l - 0.48) * 0.6, 0.1)) c h / alpha)", 0.85, $lit)},
+                        #{fn.fade("oklab(from var(--_clay-rind) calc(l + 0.1 + clamp(0, (l - 0.48) * 0.6, 0.1)) a b / alpha)", 0.85, $lit)},
                         transparent 78%),
         linear-gradient(var(--_clay-light-sweep),
-                        oklch(from var(--_clay-fill) calc(l + 0.045 * #{$day} - 0.05 * #{$sunk}) c h),
-                        oklch(from var(--_clay-fill) calc(l - 0.035 * #{$day} + 0.02 * #{$sunk}) c h));
+                        #{fn.tint(var(--_clay-fill), calc(l + 0.045 * #{$day} - 0.05 * #{$sunk}))},
+                        #{fn.tint(var(--_clay-fill), calc(l - 0.035 * #{$day} + 0.02 * #{$sunk}))});
 
     box-shadow:
         // The hole: where it touches the wall, then the wall and its shade.

@@ -104,3 +104,15 @@
             inset along-light(-0.12em) 0.3em fade(#FFFFFF, by-theme(0.9, 0.06), $amount),
             along-light(0.07em) 0.03em fade(#FFFFFF, by-theme(0.9, 0.12), $amount);
 }
+
+/// A color derived from another one, with its hue: `$chroma` multiplies its chroma.
+///
+/// It's written in OKLab and not in OKLCH, where a pale color loses its hue: under
+///  a chroma of 0.02 Chromium calls it `none`, which is 0, which is red. The shade
+///  of a very light blue would be pink.
+@function tint($color, $lightness: l, $chroma: 1)
+{
+    @if ($chroma == 1) { @return oklab(from #{$color} #{$lightness} a b); }
+
+    @return oklab(from #{$color} #{$lightness} calc(a * #{$chroma}) calc(b * #{$chroma}));
+}
