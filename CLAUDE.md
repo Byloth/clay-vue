@@ -74,9 +74,11 @@ tests/
 
 ## CSS rules
 
-- **Bleeding edge, no fallbacks.** The floor is Chrome 122, Safari 18, Firefox 128. Anything newer must degrade by itself.
+- **Bleeding edge, no fallbacks.** The floor is Chrome 122, Safari 18, Firefox 128. Anything newer must degrade by
+  itself.
 - **Layers**: `clay.theme` (tokens), `clay.base`, `clay.components`, `clay.templates`. They encode who composes whom.
-- **Tokens**: `--clay-[component?]-[category]-[role?]`, one word per segment where possible. Private ones are `--_clay-*`.
+- **Tokens**: `--clay-[component?]-[category]-[role?]`, one word per segment where possible. Private ones are
+  `--_clay-*`.
 - **Plain values go in `:root`; aliases don't.** A token that defaults to another one is a fallback where it's used:
   `var(--clay-button-tone, var(--clay-color-primary))`. Declared in `:root` it would be resolved there, and overriding
   the other one on a wrapper wouldn't reach the component.
@@ -90,8 +92,8 @@ tests/
 
 ## Script rules
 
-- Imports in `src/` are **relative**: declarations are emitted as they are, and `@/` doesn't exist for consumers. `@/` is
-  fine in `.storybook/` and in the styles of `templates/`.
+- Imports in `src/` are **relative**: declarations are emitted as they are, and `@/` doesn't exist for consumers. `@/`
+  is fine in `.storybook/` and in the styles of `templates/`.
 - Everything must be importable on a server: no DOM at the top level.
 - Timing isn't duplicated in JavaScript: ask the browser for the running animations.
 - Runtime dependencies: none.
@@ -100,7 +102,8 @@ tests/
 
 - Allman braces; 4 spaces, 2 in `*.config.*`, JSON and YAML; 120 columns; double quotes; semicolons.
 - `import type` for types. Private identifiers start with `_`, template refs with `$`.
-- Vue: `<script lang="ts" setup>`, type-based `defineProps` with a comment for each non-obvious prop: Storybook shows it.
+- Vue: `<script lang="ts" setup>`, type-based `defineProps` with a comment for each non-obvious prop: Storybook shows
+  it.
 - Comments say why, not what. Continuation lines are indented by one more space.
 - Commits: `feat:`, `fix:`, `upd:`, `add:`, `chore:`, short.
 

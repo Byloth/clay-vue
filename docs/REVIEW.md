@@ -49,11 +49,12 @@ tinted inner edge of the card, the sharp corner under the resize grip, the ink t
 | 17 false statements in `CLAUDE.md`, some about the code it sits next to | both | Rewritten, a third of its length |
 
 One more was found while verifying the rework: LightningCSS, which Vite uses to minify, breaks a valid color syntax and
-drops all the shadows of cards and fields. It's worked around in `fade()`, and a test compares the look before and after.
+drops all the shadows of cards and fields. It's worked around in `fade()`, and a test compares the look before and
+after.
 
 Two more came out while redrawing the canvas with the real library, both introduced by the rework itself: pale colors
-turned pink, and the text of cards brown; and with `prefers-contrast: more` buttons lost their outline. Both are fixed and
-tested. No test had caught them: looking at the result did.
+turned pink, and the text of cards brown; and with `prefers-contrast: more` buttons lost their outline. Both are fixed
+and tested. No test had caught them: looking at the result did.
 
 ## Still open
 

@@ -60,8 +60,9 @@ gray. Neutrals borrow its hue.
 gives different ratios depending on the hue. White on dark fills; on the others the fill itself, scaled down until it
 reads. The fill is never altered: your color stays your color.
 
-**Derived colors are written in OKLab**, with `tint()`. In OKLCH a pale color has no hue: under a chroma of 0.02 Chromium
-computes it as `none`, which counts as 0, which is red. The ink on a very light blue would come out brown, its shade pink.
+**Derived colors are written in OKLab**, with `tint()`. In OKLCH a pale color has no hue: under a chroma of 0.02
+Chromium computes it as `none`, which counts as 0, which is red. The ink on a very light blue would come out brown, its
+shade pink.
 
 What's guaranteed, and tested on real pixels with gloss and shade included:
 
@@ -109,7 +110,7 @@ Outside this repository it's the same, through `@use "@byloth/clay-vue/scss/mixi
 
 ## Performance
 
-60 buttons all animating at once, software rendering, no GPU: about 41 ms per frame. That's 0.7 ms for a
-button, and usually one at a time is moving. It's a quarter more than the version before this one (33 ms); the original
-button, which only scaled, fits in a 60 Hz frame. The price is style recalculation, not painting: every frame recomputes the derived colors. If it ever matters,
-that's where to look first.
+60 buttons all animating at once, software rendering, no GPU: about 41 ms per frame. That's 0.7 ms for a button, and
+usually one at a time is moving. It's a quarter more than the version before this one (33 ms); the original button,
+which only scaled, fits in a 60 Hz frame. The price is style recalculation, not painting: every frame recomputes the
+derived colors. If it ever matters, that's where to look first.

@@ -22,7 +22,8 @@ Works and looks complete without JavaScript · 4.5:1 text on every named tone ·
 more contrast and forced colors honored · the stated browsers · unlayered CSS wins · nothing is styled outside the
 components · states never shift the layout. Each is, or becomes, a test.
 
-It doesn't promise pixel stability, private tokens, glass, right-to-left (not verified) or adapters for other frameworks.
+It doesn't promise pixel stability, private tokens, glass, right-to-left (not verified) or adapters for other
+frameworks.
 
 ## `0.2` and on: what the website needs
 
@@ -48,9 +49,10 @@ It doesn't promise pixel stability, private tokens, glass, right-to-left (not ve
 
 ## Experiments
 
-- **Liquid glass.** The canvas has two engines, for Chromium only. *Strips* filters the rim alone, but redraws its images
-  whenever the size changes: seconds, on a large surface. *One lens* resizes in tens of milliseconds, but paints 10–40%
-  slower in software. The playground has a "Race them" button: which one stays depends on what it says on a real GPU.
+- **Liquid glass.** The canvas has two engines, for Chromium only. *Strips* filters the rim alone, but redraws its
+  images whenever the size changes: seconds, on a large surface. *One lens* resizes in tens of milliseconds, but paints
+  10–40% slower in software. The playground has a "Race them" button: which one stays depends on what it says on a real
+  GPU.
 - **Sundial**: scrolling, or the time of the day, moves the lamp and all the shadows with it.
 - **The slab feels it**: pressing a button also lowers the card it's on.
 - **Handmade**: `random()` makes every piece slightly different.
