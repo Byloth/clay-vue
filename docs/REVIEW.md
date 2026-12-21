@@ -36,7 +36,7 @@ tinted inner edge of the card, the sharp corner under the resize grip, the ink t
 | A press went *up* for a tenth of a second first | both | Springs |
 | The hole of a pressed button was larger than the button | branch | Redrawn |
 | Labels disappeared for 100 ms when lighting up at night | branch | The ink flips with the fill |
-| 8% of the colors under 4.5:1, by design of the guard | branch | 0 named tones; 4% of arbitrary ones, never under 4:1 |
+| 8% of the colors under 4.5:1, by design of the guard | branch | 0 named tones; 4% of arbitrary ones, never under 4.1:1 |
 | Night labels washed out by the gloss, down to 3.4:1 | branch | Gloss depends on luminance |
 | Forcing night made the text of cards unreadable (1.07:1) | branch | Fixed, tested |
 | Fields: no label, no error, invisible in forced colors | original | Rewritten |
@@ -44,18 +44,22 @@ tinted inner edge of the card, the sharp corner under the resize grip, the ink t
 | Importing one button restyled the whole page | original | Opt-in |
 | The documented Sass import failed, or ignored its configuration | original | Fixed, tested |
 | `import "@byloth/clay-vue"` failed type checking | original | Declarations |
-| Tests were green with all of the above | original | 64 tests, 48 of them in a browser |
+| Tests were green with all of the above | original | 67 tests, 51 of them in a browser |
 | Pull requests from forks had no checks at all | original | Added |
 | 17 false statements in `CLAUDE.md`, some about the code it sits next to | both | Rewritten, a third of its length |
 
 One more was found while verifying the rework: LightningCSS, which Vite uses to minify, breaks a valid color syntax and
 drops all the shadows of cards and fields. It's worked around in `fade()`, and a test compares the look before and after.
 
+Two more came out while redrawing the canvas with the real library, both introduced by the rework itself: pale colors
+turned pink, and the text of cards brown; and with `prefers-contrast: more` buttons lost their outline. Both are fixed and
+tested. No test had caught them: looking at the result did.
+
 ## Still open
 
 - **Performance got worse, not better**: about 25% more time per frame than before, when animating. See
   [DESIGN.md](DESIGN.md#performance).
-- **4% of arbitrary colors** can go slightly under 4.5:1 in their worst pixel, while hovered or pressed.
+- **4% of arbitrary colors** can go slightly under 4.5:1 in their worst pixel: 4.2:1 at worst.
 - **The canvas goes further than the library**: choice controls, range, progress and glass aren't in here yet.
 - The findings about the glass engine are in the [roadmap](../ROADMAP.md): it's an experiment, and stays out of `0.1`.
 

@@ -42,14 +42,12 @@ $_known: map.merge(properties.$inputs, properties.$derived);
     // Asleep and awake. At night an object is off: it loses a *share* of its
     //  light (a navy one doesn't end up black), and yellows darken toward amber
     //  as painters do, not toward olive.
-    $yellow: "pow(max(0, (0.996 * b - 0.087 * a) / #{$_chroma}), 8)";
-    $turn: "calc(-40deg * var(--clay-theme-dim) * #{$yellow})";
+    $turn: "0.7 * var(--clay-theme-dim) * pow(max(0, (0.996 * b - 0.087 * a) / #{$_chroma}), 8)";
     $faded: "(1 - 0.2 * var(--clay-theme-dim))";
 
     --_clay-off: oklab(from var(--_clay-tone)
                        calc(l * (1 - var(--clay-theme-dim) * max(#{$_lamp}, #{$_bright})))
-                       calc((a * cos(#{$turn}) - b * sin(#{$turn})) * #{$faded})
-                       calc((a * sin(#{$turn}) + b * cos(#{$turn})) * #{$faded}) / 1);
+                       calc((a + b * #{$turn}) * #{$faded}) calc((b - a * #{$turn}) * #{$faded}) / 1);
     --_clay-on: oklab(from var(--_clay-tone) calc(l + #{fn.by-theme(0, 0.05)} * (1 - #{$_lamp})) a b / 1);
 
     --_clay-fill: color-mix(in oklab, var(--_clay-off), var(--_clay-on) calc(var(--_clay-state-glow) * 100%));
@@ -89,8 +87,8 @@ $_known: map.merge(properties.$inputs, properties.$derived);
                             #{fn.tint(var(--_clay-glow), calc(l * 0.6))} calc(var(--clay-theme-night) * 100%));
     --_clay-ridge: #{fn.tint(var(--clay-color-beneath), min(1, calc(l + 0.1)))};
 
-    // The opposite hue, always vivid: here a gray had better have any than none.
-    --_clay-ring: oklch(from var(--_clay-tone) var(--clay-theme-ring) 0.19 calc(h + 180));
+    // The opposite hue, always as vivid: whatever the tone, the focus stands out.
+    --_clay-ring: #{fn.tint(var(--_clay-tone), var(--clay-theme-ring), fn.product("-0.19 / #{$_chroma}"))};
 }
 
 @function _ink()
@@ -100,13 +98,17 @@ $_known: map.merge(properties.$inputs, properties.$derived);
     $white: "clamp(0, (0.18 - 0.01 * var(--_clay-lit) - y) * 100000, 1)";
     $scale: "clamp(0, ((y + 0.05) / 4.9 - 0.05) / max(y, 0.0001), 0.035) * (1 - var(--clay-prefers-contrast))";
 
-    $ink: color(from var(--_clay-fill) xyz-d65
-                calc(#{$white} * 0.9505 + (1 - #{$white}) * x * #{$scale})
-                calc(#{$white} * 1 + (1 - #{$white}) * y * #{$scale})
-                calc(#{$white} * 1.089 + (1 - #{$white}) * z * #{$scale}));
+    // Luminance is only known in XYZ and the hue only holds in OKLab: the alpha takes
+    //  the answer from one to the other. It's 1 for white, or how much to scale.
+    $measured: "color(from var(--_clay-fill) xyz-d65 x y z / max(#{$white}, #{$scale}))";
+    $is-white: "clamp(0, 2 * alpha - 1, 1)";
 
-    // On a nearly neutral fill that would be just gray: keep its hint of color.
-    @return fn.tint($ink, l, fn.product("clamp(1, 0.03 / #{$_chroma}, 8)"));
+    // Scaling a color in XYZ is scaling it by the cube root in OKLab. A nearly neutral
+    //  fill would end up just gray: keep its hint of color.
+    $root: "pow(alpha, 0.3333)";
+    $tint: "clamp(#{$root}, 0.03 / #{$_chroma}, 8 * #{$root}) * (1 - #{$is-white})";
+
+    @return oklab(from #{$measured} max(#{$is-white}, l * #{$root}) calc(a * #{$tint}) calc(b * #{$tint}) / 1);
 }
 
 /// For the pseudo-elements and the inner parts of a component: its inputs don't

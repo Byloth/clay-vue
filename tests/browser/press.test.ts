@@ -180,6 +180,10 @@ describe.skipIf(!(available))("press", () =>
 
             document.documentElement.style.setProperty("--clay-spring-press", value);
 
+            // Nobody can press what hasn't been painted yet; and what has no style to
+            //  start from doesn't have a transition to wait for either.
+            for (let i = 0; i < 2; i += 1) { await new Promise(requestAnimationFrame); }
+
             el.dispatchEvent(new PointerEvent("pointerdown", init));
             const start = performance.now();
             el.dispatchEvent(new PointerEvent("pointerup", init));

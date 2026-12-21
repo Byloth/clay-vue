@@ -5,8 +5,8 @@ Two goals: publish a library others want to use, and build the author's website 
 
 ## Before `0.1.0`
 
-- [ ] `Check`, `Radio` and `Switch`: drawn in the design canvas, with their CSS ready. `Switch` gets the native `switch`
-      attribute too, which gives real haptics on iOS.
+- [ ] `Check`, `Radio` and `Switch`: drawn in the design canvas, with their CSS ready (`clay-kit.scss`, made with the
+      mixins of this library). `Switch` gets the native `switch` attribute too, which gives real haptics on iOS.
       ⚠️ Pull requests [#8](https://github.com/Byloth/clay-vue/pull/8) and
       [#19](https://github.com/Byloth/clay-vue/pull/19) cover a switch and a toggle: answer them first.
 - [ ] Answer the open pull requests. There are 14, written for the previous architecture: each author deserves to know
@@ -48,8 +48,9 @@ It doesn't promise pixel stability, private tokens, glass, right-to-left (not ve
 
 ## Experiments
 
-- **Liquid glass.** The engine in the canvas works in Chromium. A faster one exists as a prototype: resizing takes tens of
-  milliseconds instead of seconds, but painting is 10–40% slower in software. It needs numbers from a real GPU.
+- **Liquid glass.** The canvas has two engines, for Chromium only. *Strips* filters the rim alone, but redraws its images
+  whenever the size changes: seconds, on a large surface. *One lens* resizes in tens of milliseconds, but paints 10–40%
+  slower in software. The playground has a "Race them" button: which one stays depends on what it says on a real GPU.
 - **Sundial**: scrolling, or the time of the day, moves the lamp and all the shadows with it.
 - **The slab feels it**: pressing a button also lowers the card it's on.
 - **Handmade**: `random()` makes every piece slightly different.

@@ -144,9 +144,13 @@ describe.skipIf(!(available))("pale colors", () =>
             {
                 const styles = getComputedStyle(element);
 
-                return ["ink", "fill", "deep", "cast", "wall"]
-                    .filter((name) => isWarm(styles.getPropertyValue(`--_clay-${name}`)))
-                    .map((name) => `${element.id} ${name}`);
+                const wrong = ["ink", "fill", "deep", "cast", "wall"]
+                    .filter((name) => isWarm(styles.getPropertyValue(`--_clay-${name}`)));
+
+                // The focus ring is the opposite hue instead: the only warm one.
+                if (!(isWarm(styles.getPropertyValue("--_clay-ring")))) { wrong.push("ring"); }
+
+                return wrong.map((name) => `${element.id} ${name}`);
             });
         });
 
